@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { loadDashboard } from "@/lib/dashboard";
 import { parseWindowDays } from "@/lib/config";
 import ZsidePool from "@/components/ZsidePool";
+import ChainNav, { chainHref } from "@/components/ChainNav";
 import {
   ChainActivity,
   OnL1,
@@ -62,11 +63,18 @@ export default async function ZsidePage({
   }
 
   const isDemo = dashboard.kind === "demo";
-  const { zside, tipHeight, lastBlockTime, windowDays } = dashboard.data;
+  const { zside, tipHeight, lastBlockTime, windowDays, stats } = dashboard.data;
 
   return (
     <PageShell
       badges={<DataBadges isDemo={isDemo} tipHeight={tipHeight} lastBlockTime={lastBlockTime} />}
+      nav={
+        <ChainNav
+          chains={stats.map((r) => r.chain)}
+          hrefFor={(c) => chainHref(c.slot, dashboard.data, selectedWindow)}
+          currentSlot={98}
+        />
+      }
     >
       {back}
       <div className="mb-6 mt-4">

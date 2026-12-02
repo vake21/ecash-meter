@@ -86,9 +86,12 @@ export function StatusBadge({
  */
 export function PageShell({
   badges,
+  nav,
   children,
 }: {
   badges: React.ReactNode;
+  /** Optional row under the header, e.g. the drivechain navigation. */
+  nav?: React.ReactNode;
   children: React.ReactNode;
 }) {
   // `isolate` on <main> is load-bearing: without a stacking context there, the
@@ -158,6 +161,7 @@ export function PageShell({
             {badges}
           </div>
         </header>
+        {nav ? <div className="-mt-4 mb-10">{nav}</div> : null}
         {children}
       </div>
     </main>

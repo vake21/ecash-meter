@@ -1,6 +1,5 @@
 import { loadDashboard } from "@/lib/dashboard";
 import { parseWindowDays } from "@/lib/config";
-import { ZSIDE_SLOT } from "@/lib/zside";
 import { explorerUrl } from "@/lib/site-links";
 import { getRecentActivity, DEFAULT_ACTIVITY_LIMIT } from "@/lib/activity";
 import ActivityFeed from "@/components/ActivityFeed";
@@ -9,6 +8,7 @@ import PendingWithdrawals from "@/components/PendingWithdrawals";
 import { orderByCustody } from "@/lib/aggregate";
 import type { PendingProposalView } from "@/lib/types";
 import FeeChart, { ChartLegend, type ChartMetric } from "@/components/FeeChart";
+import ChainNav, { chainHref } from "@/components/ChainNav";
 import {
   DataBadges,
   formatBlockStamp,
@@ -73,7 +73,6 @@ export default async function Home({
     totalTreasurySats,
     pendingProposals,
     avgBlockSeconds,
-    zside,
   } = data;
   const showSideColumn = pendingProposals !== undefined;
   const isBmm = metric === "bmm";
@@ -133,7 +132,15 @@ export default async function Home({
   const blockStamp = !isDemo ? formatBlockStamp(lastBlockTime) : null;
 
   return (
-    <PageShell badges={badges}>
+    <PageShell
+      badges={badges}
+      nav={
+        <ChainNav
+          chains={stats.map((r) => r.chain)}
+          hrefFor={(c) => chainHref(c.slot, data, selectedWindow)}
+        />
+      }
+    >
       {isDemo ? (
         <div
           role="note"
@@ -215,15 +222,7 @@ export default async function Home({
             <h2 className="text-base font-semibold tracking-tight text-neutral-100">
               Last {windowDays} {windowDays === 1 ? "day" : "days"}
             </h2>
-            {/* Chain names link to a chain's own data page where it has one. */}
-            <ChartLegend
-              chains={legendChains}
-              linkFor={(c) =>
-                c.slot === ZSIDE_SLOT && zside !== undefined
-                  ? `/zside?window=${selectedWindow}`
-                  : undefined
-              }
-            />
+            <ChartLegend chains={legendChains} />
           </div>
           {/* One row that scrolls sideways. Each chart has a fixed width, so
               the next one peeks in at the right edge — the cue that there is
@@ -577,3 +576,4 @@ function StatCard({
     </div>
   );
 }
+

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { DrivechainStats, FeePoint } from "@/lib/types";
 import type { Drivechain } from "@/lib/types";
 import {
@@ -331,58 +330,31 @@ export default function FeeChart({
  * rather than by colour alone. Same order as the stack (slot order), and the
  * text wears text tokens rather than the series colour. Shared by charts that
  * sit side by side, so it is exported on its own.
- *
- * Names are the legend's prominent element, since a chain with its own data
- * page is reached by clicking its name here: `linkFor` returns that page's URL
- * (or undefined for a chain without one). Linked names carry an underline and
- * an arrow, so a link never reads as colour alone.
  */
 export function ChartLegend({
   chains,
-  linkFor,
   className = "",
 }: {
   chains: Drivechain[];
-  linkFor?: (chain: Drivechain) => string | undefined;
   className?: string;
 }) {
   return (
-    <ul className={`flex flex-wrap gap-x-5 gap-y-2 ${className}`}>
+    <ul className={`flex flex-wrap gap-x-4 gap-y-1.5 ${className}`}>
       {[...chains]
         .sort((a, b) => a.slot - b.slot)
-        .map((c) => {
-          const href = linkFor?.(c);
-          const swatch = (
+        .map((c) => (
+          <li
+            key={c.slot}
+            className="flex items-center gap-1.5 text-xs text-neutral-400"
+          >
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+              className="h-2 w-2 shrink-0 rounded-[2px]"
               style={{ backgroundColor: c.color }}
             />
-          );
-          return (
-            <li key={c.slot} className="text-sm font-semibold text-neutral-100">
-              {href ? (
-                <Link
-                  href={href}
-                  className="group flex items-center gap-2 transition-colors hover:text-brand"
-                >
-                  {swatch}
-                  <span className="underline decoration-neutral-500 decoration-1 underline-offset-4 group-hover:decoration-brand">
-                    {c.name}
-                  </span>
-                  <span aria-hidden="true" className="text-brand">
-                    →
-                  </span>
-                </Link>
-              ) : (
-                <span className="flex items-center gap-2">
-                  {swatch}
-                  {c.name}
-                </span>
-              )}
-            </li>
-          );
-        })}
+            {c.name}
+          </li>
+        ))}
     </ul>
   );
 }
