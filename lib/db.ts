@@ -132,6 +132,26 @@ export function ensureSchema(d: DatabaseSync = getDb()): void {
       PRIMARY KEY (txid)
     );
 
+    -- zSide (slot 98) sidechain, written by its own indexer (lib/zside-indexer.ts)
+    -- from the zSide node. Independent of the L1 tables: no foreign keys, and
+    -- an L1 rebuild leaves it alone. main_time is the L1 anchor block's time.
+    CREATE TABLE IF NOT EXISTS zside_blocks (
+      height            INTEGER PRIMARY KEY,
+      hash              TEXT NOT NULL,
+      prev_hash         TEXT,
+      main_hash         TEXT NOT NULL,
+      main_time         INTEGER,
+      shield_delta_sats INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS zside_snapshots (
+      taken_at         INTEGER NOT NULL,
+      sidechain_height INTEGER NOT NULL,
+      shielded_sats    INTEGER NOT NULL,
+      transparent_sats INTEGER NOT NULL,
+      wealth_sats      INTEGER NOT NULL,
+      PRIMARY KEY (taken_at, sidechain_height)
+    );
+
     CREATE TABLE IF NOT EXISTS meta (
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL

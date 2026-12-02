@@ -1,0 +1,5 @@
+{
+ "sidechain_wealth": 11317112184,
+ "tip_height": 20,
+ "note": "Captured 2026-12-01 from zSide (thunder-orchard v0.19.x) on ECX mainnet at zSide height 20. shielded (\u2212\u03a3 orchard balance over blocks 0..20) = 870022000; transparent (\u03a3 list_utxos) = 10447090184; together exactly sidechain_wealth."
+}
