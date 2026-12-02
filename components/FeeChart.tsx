@@ -1,4 +1,5 @@
 import type { DrivechainStats, FeePoint } from "@/lib/types";
+import ChartHover, { type HoverDay } from "@/components/ChartHover";
 import type { Drivechain } from "@/lib/types";
 import {
   axisCoinFormatter,
@@ -151,10 +152,10 @@ export default function FeeChart({
   // Unit choice (sats vs coins) keys off the larger side.
   const maxDaily = Math.max(maxUp, maxDown, 1);
 
-  // Pick the fee unit ONCE from the largest daily total so all four gridlines
-  // share it. Scaling to maxDaily means a satoshi-scale window still draws
-  // full-height bars; without this the ticks would all read "0 BTC" beside them.
-  const formatFee = feeFormatter(maxDaily);
+  // Tooltip fees pick their unit PER VALUE: one chain's few hundred sats in a
+  // day whose total is coin-scale would otherwise round to "0 ECX". (The axis
+  // below picks one unit for all its ticks instead.)
+  const formatFee = (v: number) => feeFormatter(v, (s) => formatCoins(s, 4))(v);
   const formatValue = (v: number, side: "up" | "down" = "up") =>
     metric === "bmm"
       ? `${formatInt(Math.round(v))} BMM block${v === 1 ? "" : "s"}`
@@ -203,115 +204,138 @@ export default function FeeChart({
 
   return (
     <div className="w-full">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto"
-        role="img"
-        aria-label={copy.aria}
-      >
-        {/* gridlines — recessive, behind the data */}
-        {gridYs.map((g) => (
-          <g key={g.key}>
-            <line
-              x1={padL}
-              x2={W - padR}
-              y1={g.y}
-              y2={g.y}
-              stroke={g.zero ? "#525252" : "#262626"}
-              strokeWidth={1}
-            />
-            <text
-              x={W - 2}
-              y={g.y + 3}
-              textAnchor="end"
-              className="fill-neutral-500"
-              fontSize={FONT}
-            >
-              {g.zero ? "0" : axisLabel(g.v)}
-            </text>
-          </g>
-        ))}
-
-        {/* stacked bars, in fixed slot order, outward from the zero line */}
-        {dates.map((date, i) => {
-          const x = padL + i * (plotW / n) + BAR_GAP / 2;
-          let yCursor = zeroY;
-          let yDown = zeroY;
-          return (
-            <g key={date}>
-              {stacked.map((st) => {
-                const v = down(st.series[i]);
-                if (v <= 0) return null;
-                const h = toH(v);
-                // Gap on the zero-line side, mirroring the up segments; a sliver
-                // thinner than its minimum height stays inside its own slot.
-                const drawH = Math.max(h - SEG_GAP, 0.75);
-                const y = Math.max(yDown, yDown + h - drawH);
-                yDown += h;
-                return (
-                  <rect
-                    key={`d${st.chain.slot}`}
-                    x={x}
-                    y={y}
-                    width={barW}
-                    height={drawH}
-                    rx={Math.min(SEG_RADIUS, drawH / 2)}
-                    fill={st.chain.color}
-                  >
-                    <title>{`${st.chain.name} — ${date} — ${formatValue(v, "down")}`}</title>
-                  </rect>
-                );
-              })}
-              {stacked.map((st) => {
-                const v = up(st.series[i]);
-                if (v <= 0) return null;
-                const h = toH(v);
-                yCursor -= h;
-                // Hold the gap out of the drawn height so neighbouring fills are
-                // separated by surface, never by a colour boundary alone.
-                const drawH = Math.max(h - SEG_GAP, 0.75);
-                // A segment thinner than its minimum drawn height is lifted so
-                // it stays inside its own slot, never poking below the baseline
-                // or into the segment underneath.
-                const y = Math.min(yCursor, yCursor + h - drawH);
-                return (
-                  <rect
-                    key={st.chain.slot}
-                    x={x}
-                    y={y}
-                    width={barW}
-                    height={drawH}
-                    rx={Math.min(SEG_RADIUS, drawH / 2)}
-                    fill={st.chain.color}
-                  >
-                    <title>{`${st.chain.name} — ${date} — ${formatValue(v)}`}</title>
-                  </rect>
-                );
-              })}
+      <ChartHover>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full h-auto"
+          role="img"
+          aria-label={copy.aria}
+        >
+          {/* gridlines — recessive, behind the data */}
+          {gridYs.map((g) => (
+            <g key={g.key}>
+              <line
+                x1={padL}
+                x2={W - padR}
+                y1={g.y}
+                y2={g.y}
+                stroke={g.zero ? "#525252" : "#262626"}
+                strokeWidth={1}
+              />
+              <text
+                x={W - 2}
+                y={g.y + 3}
+                textAnchor="end"
+                className="fill-neutral-500"
+                fontSize={FONT}
+              >
+                {g.zero ? "0" : axisLabel(g.v)}
+              </text>
             </g>
-          );
-        })}
+          ))}
 
-        {/* x-axis: first/mid/last date labels */}
-        {[...new Set([0, Math.floor(n / 2), n - 1])].map((i) => {
-          // The first label starts at the plot edge rather than centring on its
-          // bar, which would push it off the canvas on a narrow chart.
-          const first = i === 0 && n > 1;
-          const x = first ? padL : padL + i * (plotW / n) + barW / 2;
-          return (
-            <text
-              key={i}
-              x={x}
-              y={H - 6}
-              textAnchor={first ? "start" : "middle"}
-              className="fill-neutral-500"
-              fontSize={FONT}
-            >
-              {dates[i].slice(5)}
-            </text>
-          );
-        })}
-      </svg>
+          {/* stacked bars, in fixed slot order, outward from the zero line */}
+          {dates.map((date, i) => {
+            const x = padL + i * (plotW / n) + BAR_GAP / 2;
+            let yCursor = zeroY;
+            let yDown = zeroY;
+            // What the hover tooltip lists for this day: the up stack from the
+            // top down (the order it reads on screen), then any down side.
+            const hover: HoverDay = {
+              date,
+              rows: [
+                ...[...stacked].reverse().flatMap((st) => {
+                  const v = up(st.series[i]);
+                  return v > 0
+                    ? [{ k: `u${st.chain.slot}`, name: st.chain.name, color: st.chain.color, value: formatValue(v) }]
+                    : [];
+                }),
+                ...stacked.flatMap((st) => {
+                  const v = down(st.series[i]);
+                  return v > 0
+                    ? [{ k: `d${st.chain.slot}`, name: st.chain.name, color: st.chain.color, value: formatValue(v, "down") }]
+                    : [];
+                }),
+              ],
+            };
+            const dayTotal = stacked.reduce((s, st) => s + up(st.series[i]), 0);
+            if (metric !== "flows" && hover.rows.length > 1) hover.total = formatValue(dayTotal);
+            return (
+              <g key={date} data-day={JSON.stringify(hover)}>
+                {/* full-column hit area, so a thin sliver is as easy to point at as a tall bar */}
+                <rect x={x - BAR_GAP / 2} y={padT} width={plotW / n} height={plotH} fill="transparent" />
+                {stacked.map((st) => {
+                  const v = down(st.series[i]);
+                  if (v <= 0) return null;
+                  const h = toH(v);
+                  // Gap on the zero-line side, mirroring the up segments; a sliver
+                  // thinner than its minimum height stays inside its own slot.
+                  const drawH = Math.max(h - SEG_GAP, 0.75);
+                  const y = Math.max(yDown, yDown + h - drawH);
+                  yDown += h;
+                  return (
+                    <rect
+                      key={`d${st.chain.slot}`}
+                      data-key={`d${st.chain.slot}`}
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={drawH}
+                      rx={Math.min(SEG_RADIUS, drawH / 2)}
+                      fill={st.chain.color}
+                    />
+                  );
+                })}
+                {stacked.map((st) => {
+                  const v = up(st.series[i]);
+                  if (v <= 0) return null;
+                  const h = toH(v);
+                  yCursor -= h;
+                  // Hold the gap out of the drawn height so neighbouring fills are
+                  // separated by surface, never by a colour boundary alone.
+                  const drawH = Math.max(h - SEG_GAP, 0.75);
+                  // A segment thinner than its minimum drawn height is lifted so
+                  // it stays inside its own slot, never poking below the baseline
+                  // or into the segment underneath.
+                  const y = Math.min(yCursor, yCursor + h - drawH);
+                  return (
+                    <rect
+                      key={st.chain.slot}
+                      data-key={`u${st.chain.slot}`}
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={drawH}
+                      rx={Math.min(SEG_RADIUS, drawH / 2)}
+                      fill={st.chain.color}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+
+          {/* x-axis: first/mid/last date labels */}
+          {[...new Set([0, Math.floor(n / 2), n - 1])].map((i) => {
+            // The first label starts at the plot edge rather than centring on its
+            // bar, which would push it off the canvas on a narrow chart.
+            const first = i === 0 && n > 1;
+            const x = first ? padL : padL + i * (plotW / n) + barW / 2;
+            return (
+              <text
+                key={i}
+                x={x}
+                y={H - 6}
+                textAnchor={first ? "start" : "middle"}
+                className="fill-neutral-500"
+                fontSize={FONT}
+              >
+                {dates[i].slice(5)}
+              </text>
+            );
+          })}
+        </svg>
+      </ChartHover>
 
       {showLegend ? (
         <ChartLegend

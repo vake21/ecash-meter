@@ -73,6 +73,14 @@ const renderAs = (
 ) =>
   renderToStaticMarkup(React.createElement(FeeChart, { stats, windowDays, metric }));
 
+/** The hover tooltip data for each day, as the chart embeds it (data-day). */
+function hoverDays(html: string): { date: string; rows: { k: string; name: string; value: string }[]; total?: string }[] {
+  return [...html.matchAll(/data-day="([^"]*)"/g)].map((m) =>
+    JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")),
+  );
+}
+const tip = (html: string, date: string) => hoverDays(html).find((d) => d.date === date)!;
+
 test("treasury metric plots end-of-day balances, with exact ECX in the tooltip", () => {
   const series: FeePoint[] = [
     { date: "2026-11-02", bmmCount: 0, feeSats: 0, treasurySats: 0 },
@@ -80,7 +88,7 @@ test("treasury metric plots end-of-day balances, with exact ECX in the tooltip",
   ];
   const html = renderAs([statWith(46, series)], 2, "treasury");
   assert.match(html, /<svg/);
-  assert.match(html, /C46 — 2026-11-03 — 3\.4101 ECX/);
+  assert.deepEqual(tip(html, "2026-11-03").rows.map((r) => [r.name, r.value]), [["C46", "3.4101 ECX"]]);
   assert.match(html, /ECX held at the end of each day/);
 });
 
@@ -95,7 +103,7 @@ test("treasury metric with no known balances shows its own empty state", () => {
 test("bmm metric tooltips count BMM blocks", () => {
   const series: FeePoint[] = [{ date: "2026-11-03", bmmCount: 1, feeSats: 0 }];
   const html = renderAs([statWith(9, series)], 1, "bmm");
-  assert.match(html, /C9 — 2026-11-03 — 1 BMM block</);
+  assert.equal(tip(html, "2026-11-03").rows[0].value, "1 BMM block");
 });
 
 test("flows metric draws withdrawals below a labelled zero line", () => {
@@ -104,13 +112,13 @@ test("flows metric draws withdrawals below a labelled zero line", () => {
     { date: "2026-11-02", bmmCount: 0, feeSats: 0, depositSats: 0, withdrawalSats: 50_000_000 },
   ];
   const html = renderAs([statWith(9, series)], 2, "flows");
-  assert.match(html, /C9 — 2026-11-01 — 1\.0000 ECX deposited/);
-  assert.match(html, /C9 — 2026-11-02 — 0\.5000 ECX withdrawn/);
+  assert.equal(tip(html, "2026-11-01").rows[0].value, "1.0000 ECX deposited");
+  assert.equal(tip(html, "2026-11-02").rows[0].value, "0.5000 ECX withdrawn");
   assert.match(html, />0<\/text>/, "zero line is labelled");
   assert.match(html, />−0\.50 ECX<\/text>/, "withdrawal ticks are negative");
   // The withdrawal bar starts at or below the zero line, never above it.
   const zeroY = Number(/<line[^>]*y1="([\d.]+)"[^>]*stroke="#525252"/.exec(html)![1]);
-  const wY = Number(/<rect[^>]*y="([\d.]+)"[^>]*><title>C9 — 2026-11-02/.exec(html)![1]);
+  const wY = Number(/<rect data-key="d9"[^>]*y="([\d.]+)"/.exec(html)![1]);
   assert.ok(wY >= zeroY, `withdrawal y ${wY} should be >= zero line ${zeroY}`);
 });
 
@@ -120,7 +128,7 @@ test("flows metric with deposits only has no zero-line split", () => {
   ];
   const html = renderAs([statWith(9, series)], 1, "flows");
   assert.doesNotMatch(html, /stroke="#525252"/);
-  assert.doesNotMatch(html, /<title>[^<]*withdrawn/);
+  assert.ok(hoverDays(html).every((d) => d.rows.every((r) => !r.value.includes("withdrawn"))));
 });
 
 test("small coin-scale axes print distinct ticks", () => {
@@ -131,4 +139,17 @@ test("small coin-scale axes print distinct ticks", () => {
   const html = renderAs([statWith(9, series)], 1, "treasury");
   const ticks = [...html.matchAll(/font-size="11">([^<]*ECX)<\/text>/g)].map((m) => m[1]);
   assert.deepEqual(ticks, ["0.0025 ECX", "0.0050 ECX", "0.0075 ECX", "0.0100 ECX"]);
+});
+
+test("hover lists every chain in a day's stack, top first, with a total", () => {
+  const a: FeePoint[] = [{ date: "2026-11-03", bmmCount: 2, feeSats: 0 }];
+  const b: FeePoint[] = [{ date: "2026-11-03", bmmCount: 3, feeSats: 0 }];
+  const html = renderAs([statWith(9, a), statWith(46, b)], 1, "bmm");
+  const day = tip(html, "2026-11-03");
+  // Slot 9 stacks first (bottom), so slot 46 reads first from the top.
+  assert.deepEqual(day.rows.map((r) => r.k), ["u46", "u9"]);
+  assert.equal(day.total, "5 BMM blocks");
+  // Each segment carries the key the tooltip highlights it by.
+  assert.match(html, /data-key="u46"/);
+  assert.match(html, /data-key="u9"/);
 });
