@@ -137,8 +137,28 @@ export interface DashboardData {
    * undefined when this data source doesn't track treasuries.
    */
   totalTreasurySats?: number | null;
+  /**
+   * zSide (slot 98) shielded vs. transparent coins, from the zSide indexer.
+   * undefined = no zSide data in this store (panel hidden); null = blocks are
+   * stored but no snapshot of the totals has been taken yet.
+   */
+  zside?: ZsidePoolView | null;
   /** Optional human note (e.g. why fees read 0 for this window). */
   note?: string;
+}
+
+/** zSide's coins split between its shielded (Orchard) pool and transparent UTXOs. */
+export interface ZsidePoolView {
+  shieldedSats: number;
+  transparentSats: number;
+  /** The node's own net peg-in figure; equals shielded + transparent when nothing is in flight. */
+  wealthSats: number;
+  /** zSide block height the totals are at. */
+  sidechainHeight: number;
+  /** Unix seconds the totals were last checked against the node. */
+  checkedAt: number;
+  /** Shielded pool at the end of each day of the dashboard window. */
+  series: { date: string; shieldedSats: number }[];
 }
 
 /** A sidechain proposal still collecting miner votes (BIP 300 M1/M2). */

@@ -170,3 +170,29 @@ test("logs when wealth and shielded + transparent disagree", async () => {
   await runZsideIndexer(deps(node, { log: (m) => logs.push(m) }));
   assert.ok(logs.some((m) => m.includes("differs") && m.includes("4000")));
 });
+
+test("loadZside: hidden with no data, null before a snapshot, then totals and daily series", async () => {
+  const { loadZside } = await import("../lib/store");
+  ensureSchema();
+  const dates = ["2023-11-14", "2023-11-15"];
+  assert.equal(loadZside(dates), undefined);
+
+  run(
+    `INSERT INTO zside_blocks (height, hash, prev_hash, main_hash, main_time, shield_delta_sats)
+     VALUES (0, 'a:0', NULL, 'm0', 1700000000, 300), (1, 'a:1', 'a:0', 'm1', 1700090000, -100)`,
+  );
+  assert.equal(loadZside(dates), null);
+
+  run(
+    `INSERT INTO zside_snapshots (taken_at, sidechain_height, shielded_sats, transparent_sats, wealth_sats)
+     VALUES (1700090500, 1, 200, 800, 1000)`,
+  );
+  const view = loadZside(dates)!;
+  assert.equal(view.shieldedSats, 200);
+  assert.equal(view.transparentSats, 800);
+  assert.equal(view.sidechainHeight, 1);
+  assert.deepEqual(view.series, [
+    { date: "2023-11-14", shieldedSats: 300 },
+    { date: "2023-11-15", shieldedSats: 200 },
+  ]);
+});

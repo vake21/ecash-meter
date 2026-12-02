@@ -110,5 +110,23 @@ export function getDemoDashboardData(
     stats,
     grandTotalFeesSats,
     grandTotalBmmCommitments,
+    zside: demoZside(stats[0]?.series.map((p) => p.date) ?? []),
+  };
+}
+
+/** Invented zSide split: a shielded pool that grows over the window. */
+function demoZside(dates: string[]): NonNullable<DashboardData["zside"]> {
+  const shieldedSats = 2_450_000_000;
+  const transparentSats = 9_870_000_000;
+  return {
+    shieldedSats,
+    transparentSats,
+    wealthSats: shieldedSats + transparentSats,
+    sidechainHeight: 1_204,
+    checkedAt: 1_796_000_000,
+    series: dates.map((date, i) => ({
+      date,
+      shieldedSats: Math.round((shieldedSats * (i + 1)) / dates.length),
+    })),
   };
 }

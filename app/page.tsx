@@ -12,6 +12,7 @@ import { orderByCustody } from "@/lib/aggregate";
 import type { PendingProposalView } from "@/lib/types";
 import FeeChart, { ChartLegend, type ChartMetric } from "@/components/FeeChart";
 import HeaderMotif from "@/components/HeaderMotif";
+import ZsidePool from "@/components/ZsidePool";
 import { approxDuration, feeFormatter, formatCoins, formatInt, formatPct } from "@/lib/format";
 
 // Reads the SQLite store on every request (never the node), so don't prerender
@@ -68,6 +69,7 @@ export default async function Home({
     totalTreasurySats,
     pendingProposals,
     avgBlockSeconds,
+    zside,
   } = data;
   const showSideColumn = pendingProposals !== undefined;
   const isBmm = metric === "bmm";
@@ -394,6 +396,14 @@ export default async function Home({
           </div>
         ) : null}
         </div>
+
+        {/* zSide's shielded vs. transparent split — only when the store has
+            zSide data (the zSide indexer writes it) */}
+        {zside !== undefined ? (
+          <div className="mt-10">
+            <ZsidePool pool={zside} />
+          </div>
+        ) : null}
 
         {/* live activity feed — real (saved) data only; the browser keeps it
             fresh — with Pending Withdrawals beside it on wide screens. As with

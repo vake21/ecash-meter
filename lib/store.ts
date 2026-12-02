@@ -18,6 +18,7 @@ import type {
   FeePoint,
   PendingProposalView,
   PendingWithdrawalView,
+  ZsidePoolView,
 } from "./types";
 import {
   ECX_BUNDLE_THRESHOLDS,
@@ -43,6 +44,7 @@ import {
 import { get, all, getMeta } from "./db";
 import { finalizeStats } from "./aggregate";
 import { utcDate } from "./bmm";
+import { dailyShielded } from "./zside";
 import {
   dailyBalances,
   dailyFlows,
@@ -198,6 +200,43 @@ function recentBlockSeconds(
   if (!row) return undefined;
   const s = (tipTime - row.time) / (tipHeight - from);
   return s > 0 ? s : undefined;
+}
+
+/**
+ * zSide's shielded vs. transparent totals (written by the zSide indexer), with
+ * the shielded pool at the end of each of `dates`. undefined when the store has
+ * no zSide blocks, so the panel stays hidden on a store without zSide data.
+ */
+export function loadZside(dates: string[]): ZsidePoolView | null | undefined {
+  const blocks = all<{ height: number; shield_delta_sats: number; main_time: number | null }>(
+    "SELECT height, shield_delta_sats, main_time FROM zside_blocks ORDER BY height",
+  );
+  if (blocks.length === 0) return undefined;
+  const snap = get<{
+    taken_at: number;
+    sidechain_height: number;
+    shielded_sats: number;
+    transparent_sats: number;
+    wealth_sats: number;
+  }>("SELECT * FROM zside_snapshots ORDER BY taken_at DESC LIMIT 1");
+  if (!snap) return null;
+  const daily = dailyShielded(
+    blocks.map((b) => ({
+      height: b.height,
+      shieldDeltaSats: b.shield_delta_sats,
+      time: b.main_time,
+    })),
+    dates,
+    utcDate,
+  );
+  return {
+    shieldedSats: snap.shielded_sats,
+    transparentSats: snap.transparent_sats,
+    wealthSats: snap.wealth_sats,
+    sidechainHeight: snap.sidechain_height,
+    checkedAt: snap.taken_at,
+    series: dates.map((date, i) => ({ date, shieldedSats: daily[i] })),
+  };
 }
 
 /**
@@ -411,6 +450,7 @@ export async function getStoredDashboardData(
         })
       : null,
     totalTreasurySats,
+    zside: loadZside(dates),
     note:
       grandTotalBmmCommitments > 0 && grandTotalFeesSats === 0
         ? "No BMM bid in this window paid a fee, so the headline is commitment activity."
