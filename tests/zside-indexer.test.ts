@@ -19,6 +19,7 @@ class FakeZside {
   balances = new Map<number, number>();
   utxos: ZsideUtxo[] = [{ output: { content: { Value: 1_000 } } }];
   wealth = 1_000;
+  pendingBundle: unknown = null;
   private segments: { from: number; tag: string }[] = [{ from: 0, tag: "a" }];
   constructor(public tip: number) {}
 
@@ -52,6 +53,10 @@ class FakeZside {
         return this.utxos as T;
       case "sidechain_wealth":
         return this.wealth as T;
+      case "pending_withdrawal_bundle":
+        return this.pendingBundle as T;
+      case "latest_failed_withdrawal_bundle_height":
+        return null as T;
       default:
         throw new Error(`unexpected method ${method}`);
     }
@@ -195,4 +200,30 @@ test("loadZside: hidden with no data, null before a snapshot, then totals and da
     { date: "2023-11-14", shieldedSats: 300 },
     { date: "2023-11-15", shieldedSats: 200 },
   ]);
+});
+
+test("stores per-transaction rows and chain-wide summaries", async () => {
+  const node = new FakeZside(2);
+  node.balances.set(1, -1024); // a melt-sized shield
+  node.utxos = [
+    { outpoint: { Deposit: "aa:0" }, output: { address: "A", content: { Value: 700 } } },
+    { outpoint: { Regular: {} }, output: { address: "B", content: { Value: 300 } } },
+  ];
+  node.wealth = 2_024;
+  node.pendingBundle = {
+    spend_utxos: [[{}, { content: { Withdrawal: { value_sats: 500, main_fee_sats: 20 } } }]],
+  };
+  await runZsideIndexer(deps(node));
+  const txs = all<{ height: number; balance_sats: number | null }>(
+    "SELECT height, balance_sats FROM zside_txs ORDER BY height",
+  );
+  assert.deepEqual(txs.map((t) => [t.height, t.balance_sats]), [[1, -1024]]);
+  const state = (k: string) =>
+    JSON.parse(get<{ json: string }>("SELECT json FROM zside_state WHERE key = ?", k)!.json);
+  assert.equal(state("holdings").origins.deposit.sats, 700);
+  assert.equal(state("holdings").addresses, 2);
+  assert.deepEqual(state("withdrawals"), {
+    pendingBundle: { count: 1, sats: 520 },
+    lastFailedHeight: null,
+  });
 });

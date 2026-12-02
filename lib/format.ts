@@ -71,3 +71,14 @@ export function approxDuration(blocks: number, avgBlockSeconds?: number): string
   const hours = (blocks * avgBlockSeconds) / 3600;
   return hours >= 48 ? `≈ ${(hours / 24).toFixed(1)} days` : `≈ ${Math.round(hours)} h`;
 }
+
+/**
+ * Coin formatter for axis ticks `stepSats` apart: compact at a coin or more per
+ * step, otherwise enough decimals (at least 2) that neighbouring ticks differ.
+ */
+export function axisCoinFormatter(stepSats: number): (sats: number) => string {
+  const stepCoins = stepSats / SATS_PER_COIN;
+  if (stepCoins >= 1) return formatCoinsCompact;
+  const decimals = Math.min(8, Math.max(2, Math.ceil(-Math.log10(stepCoins)) + 1));
+  return (sats) => formatCoins(sats, decimals);
+}

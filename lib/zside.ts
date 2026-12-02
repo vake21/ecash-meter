@@ -20,18 +20,47 @@ export const ZSIDE_SLOT = 98;
 /**
  * Bump when parsing changes what is stored per block; the zSide indexer then
  * rebuilds its tables from block 0 (cheap: the chain is small and local).
+ * 2: per-transaction rows, coinbase (fees claimed) per block.
  */
-export const ZSIDE_PARSER_VERSION = 1;
+export const ZSIDE_PARSER_VERSION = 2;
+
+/**
+ * The fixed fee every melt and cast transaction pays (thunder-orchard's
+ * wallet::STANDARD_FEE). Shared by all users so it can't link a user's pieces.
+ */
+export const MELT_CAST_FEE_SATS = 1_000;
+
+/** Output content: `{Value: sats}` or `{Withdrawal: {...}}`. */
+export type ZsideOutputContent =
+  | { Value: number }
+  | { Withdrawal: { value_sats: number; main_fee_sats: number } };
 
 /** The parts of a `get_block(hash, true)` response we read. */
 export interface ZsideVerboseBlock {
   header: { prev_side_hash: string | null; prev_main_hash: string };
   body: {
-    transactions: { orchard_bundle?: { balance: number } | null }[];
+    coinbase?: { outputs?: { content: ZsideOutputContent }[] } | null;
+    transactions: {
+      inputs?: unknown[];
+      outputs?: unknown[];
+      orchard_bundle?: { balance: number; actions?: unknown[] } | null;
+    }[];
   };
 }
 
-/** One row of `zside_blocks`. */
+/** One transaction of a zSide block (the coinbase excluded). */
+export interface ZsideTxRow {
+  height: number;
+  txIndex: number;
+  /** Orchard bundle value balance (sats; negative = shield), null if none. */
+  balanceSats: number | null;
+  /** Orchard actions in the bundle (0 without one). */
+  actions: number;
+  inputs: number;
+  outputs: number;
+}
+
+/** One row of `zside_blocks`, plus its transactions. */
 export interface ZsideBlockRow {
   height: number;
   hash: string;
@@ -40,6 +69,27 @@ export interface ZsideBlockRow {
   mainHash: string;
   /** Net sats moved into the shielded pool by this block (−Σ bundle balance). */
   shieldDeltaSats: number;
+  /** Sats the block producer paid itself: the fees it claimed. */
+  coinbaseSats: number;
+  txs: ZsideTxRow[];
+}
+
+/** Value of one output, counting a withdrawal as payout + mainchain fee. */
+export function outputValue(content: ZsideOutputContent | undefined): number {
+  const c = content as Record<string, unknown> | undefined;
+  let v: number;
+  if (c && "Value" in c) {
+    v = c.Value as number;
+  } else if (c && "Withdrawal" in c) {
+    const w = c.Withdrawal as { value_sats: number; main_fee_sats: number };
+    v = w.value_sats + w.main_fee_sats;
+  } else {
+    throw new Error(`zSide output with unknown content: ${JSON.stringify(c)}`);
+  }
+  if (!Number.isSafeInteger(v) || v < 0) {
+    throw new Error(`zSide output value is not a non-negative integer: ${v}`);
+  }
+  return v;
 }
 
 export function parseZsideBlock(
@@ -51,30 +101,65 @@ export function parseZsideBlock(
     throw new Error(`zSide block ${height} (${hash}): unexpected shape`);
   }
   let delta = 0;
-  for (const tx of block.body.transactions) {
+  const txs: ZsideTxRow[] = block.body.transactions.map((tx, txIndex) => {
     const b = tx.orchard_bundle;
-    if (b == null) continue;
-    if (!Number.isSafeInteger(b.balance)) {
+    if (b != null && !Number.isSafeInteger(b.balance)) {
       throw new Error(`zSide block ${height}: orchard balance is not an integer`);
     }
-    delta -= b.balance;
-  }
+    if (b != null) delta -= b.balance;
+    return {
+      height,
+      txIndex,
+      balanceSats: b == null ? null : b.balance,
+      actions: b?.actions?.length ?? 0,
+      inputs: tx.inputs?.length ?? 0,
+      outputs: tx.outputs?.length ?? 0,
+    };
+  });
+  const coinbaseSats = (block.body.coinbase?.outputs ?? []).reduce(
+    (sum, o) => sum + outputValue(o.content),
+    0,
+  );
   return {
     height,
     hash,
     prevHash: block.header.prev_side_hash ?? null,
     mainHash: block.header.prev_main_hash,
     shieldDeltaSats: delta,
+    coinbaseSats,
+    txs,
   };
+}
+
+/** True for 1, 2, 4, 8, … (safe for amounts above 2^31, unlike bitwise tricks). */
+function isPowerOfTwo(n: number): boolean {
+  return Number.isSafeInteger(n) && n > 0 && 2 ** Math.round(Math.log2(n)) === n;
+}
+
+/**
+ * What a bundle's value balance says about the transaction:
+ *  - "melt":    shields exactly 2^n sats (a melt piece);
+ *  - "cast":    unshields exactly 2^n + the standard fee (a cast piece);
+ *  - "shield" / "unshield": any other amount in / out;
+ *  - "private": moves nothing in or out (a fully shielded transfer);
+ *  - null:      no Orchard bundle (transparent-only).
+ * Melt/cast is a heuristic: a hand-made shield of exactly 2^n sats looks the
+ * same, so totals built on it are labelled estimates.
+ */
+export type ZsideTxKind = "melt" | "cast" | "shield" | "unshield" | "private";
+
+export function classifyBundle(balanceSats: number | null): ZsideTxKind | null {
+  if (balanceSats == null) return null;
+  if (balanceSats === 0) return "private";
+  if (balanceSats < 0) return isPowerOfTwo(-balanceSats) ? "melt" : "shield";
+  return isPowerOfTwo(balanceSats - MELT_CAST_FEE_SATS) ? "cast" : "unshield";
 }
 
 /** One entry of `list_utxos`. Output content is `{Value: sats}` or `{Withdrawal: {...}}`. */
 export interface ZsideUtxo {
-  output: {
-    content:
-      | { Value: number }
-      | { Withdrawal: { value_sats: number; main_fee_sats: number } };
-  };
+  /** `{Deposit: "txid:vout"}`, `{Coinbase: {...}}` or `{Regular: {...}}`. */
+  outpoint?: Record<string, unknown>;
+  output: { address?: string; content: ZsideOutputContent };
 }
 
 /**
@@ -82,24 +167,7 @@ export interface ZsideUtxo {
  * matching the node's own GetValue: both leave the treasury when it is paid.
  */
 export function sumTransparent(utxos: ZsideUtxo[]): number {
-  let total = 0;
-  for (const u of utxos) {
-    const c = u.output?.content as Record<string, unknown> | undefined;
-    let v: number;
-    if (c && "Value" in c) {
-      v = c.Value as number;
-    } else if (c && "Withdrawal" in c) {
-      const w = c.Withdrawal as { value_sats: number; main_fee_sats: number };
-      v = w.value_sats + w.main_fee_sats;
-    } else {
-      throw new Error(`zSide UTXO with unknown content: ${JSON.stringify(c)}`);
-    }
-    if (!Number.isSafeInteger(v) || v < 0) {
-      throw new Error(`zSide UTXO value is not a non-negative integer: ${v}`);
-    }
-    total += v;
-  }
-  return total;
+  return utxos.reduce((sum, u) => sum + outputValue(u.output?.content), 0);
 }
 
 /**
@@ -126,4 +194,144 @@ export function dailyShielded(
     while (i < points.length && points[i].date <= d) balance = points[i++].total;
     return balance;
   });
+}
+
+/** One day of zSide activity. Amounts in sats; counts are transactions/blocks. */
+export interface ZsideDay {
+  date: string;
+  /** Sats moved into the shielded pool (gross, all shields). */
+  shieldInSats: number;
+  /** Sats moved out of the shielded pool (gross, all unshields incl. their fee). */
+  shieldOutSats: number;
+  /** Of shieldInSats, the part in melt-sized pieces (estimate). */
+  meltSats: number;
+  /** Of shieldOutSats, the part in cast-sized pieces (estimate). */
+  castSats: number;
+  /** Transactions (coinbase excluded). */
+  txs: number;
+  /** Of txs, those with an Orchard bundle. */
+  shieldedTxs: number;
+  /** Orchard actions across the day's bundles. */
+  actions: number;
+  blocks: number;
+  /** Fees claimed by block producers (coinbase totals). */
+  feesSats: number;
+}
+
+/**
+ * Bucket blocks and their transactions into `dates` by the block's L1 anchor
+ * time. Undated blocks, and days outside `dates`, are left out.
+ */
+export function dailyActivity(
+  blocks: { height: number; time: number | null; coinbaseSats: number }[],
+  txs: { height: number; balanceSats: number | null; actions: number }[],
+  dates: string[],
+  toDate: (unixSeconds: number) => string,
+): ZsideDay[] {
+  const days = dates.map(
+    (date): ZsideDay => ({
+      date,
+      shieldInSats: 0,
+      shieldOutSats: 0,
+      meltSats: 0,
+      castSats: 0,
+      txs: 0,
+      shieldedTxs: 0,
+      actions: 0,
+      blocks: 0,
+      feesSats: 0,
+    }),
+  );
+  const index = new Map(dates.map((d, i) => [d, i]));
+  const dayOfHeight = new Map<number, ZsideDay>();
+  for (const b of blocks) {
+    if (b.time == null) continue;
+    const i = index.get(toDate(b.time));
+    if (i == null) continue;
+    const day = days[i];
+    day.blocks++;
+    day.feesSats += b.coinbaseSats;
+    dayOfHeight.set(b.height, day);
+  }
+  for (const t of txs) {
+    const day = dayOfHeight.get(t.height);
+    if (!day) continue;
+    day.txs++;
+    const kind = classifyBundle(t.balanceSats);
+    if (kind == null) continue;
+    day.shieldedTxs++;
+    day.actions += t.actions;
+    const bal = t.balanceSats!;
+    if (bal < 0) day.shieldInSats += -bal;
+    if (bal > 0) day.shieldOutSats += bal;
+    if (kind === "melt") day.meltSats += -bal;
+    if (kind === "cast") day.castSats += bal;
+  }
+  return days;
+}
+
+/** Where transparent coins came from, and how they're spread across addresses. */
+export interface ZsideHoldings {
+  origins: Record<"deposit" | "reward" | "payment", { count: number; sats: number }>;
+  /** Addresses holding at least one transparent coin. */
+  addresses: number;
+  /** Sats held by the largest address, and by the 10 largest together. */
+  largestSats: number;
+  top10Sats: number;
+  /** Withdrawal outputs waiting to go into a bundle. */
+  queuedWithdrawals: { count: number; sats: number };
+}
+
+export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
+  const origins: ZsideHoldings["origins"] = {
+    deposit: { count: 0, sats: 0 },
+    reward: { count: 0, sats: 0 },
+    payment: { count: 0, sats: 0 },
+  };
+  const byAddress = new Map<string, number>();
+  const queuedWithdrawals = { count: 0, sats: 0 };
+  for (const u of utxos) {
+    const v = outputValue(u.output?.content);
+    const kind = Object.keys(u.outpoint ?? {})[0];
+    const bucket =
+      kind === "Deposit" ? origins.deposit : kind === "Coinbase" ? origins.reward : origins.payment;
+    bucket.count++;
+    bucket.sats += v;
+    const addr = u.output?.address;
+    if (addr != null) byAddress.set(addr, (byAddress.get(addr) ?? 0) + v);
+    if ("Withdrawal" in (u.output?.content ?? {})) {
+      queuedWithdrawals.count++;
+      queuedWithdrawals.sats += v;
+    }
+  }
+  const held = [...byAddress.values()].filter((v) => v > 0).sort((a, b) => b - a);
+  return {
+    origins,
+    addresses: held.length,
+    largestSats: held[0] ?? 0,
+    top10Sats: held.slice(0, 10).reduce((s, v) => s + v, 0),
+    queuedWithdrawals,
+  };
+}
+
+/** The node's `pending_withdrawal_bundle` (null when none). */
+export interface ZsidePendingBundle {
+  spend_utxos: [unknown, { content: ZsideOutputContent }][];
+}
+
+/** Withdrawals in progress on zSide's side of the peg. */
+export interface ZsideWithdrawals {
+  /** The bundle currently being voted on by L1 miners, if any. */
+  pendingBundle: { count: number; sats: number } | null;
+  /** zSide height of the most recent bundle that failed, if any. */
+  lastFailedHeight: number | null;
+}
+
+export function summarizeBundle(bundle: ZsidePendingBundle | null): ZsideWithdrawals["pendingBundle"] {
+  if (bundle == null) return null;
+  const items = bundle.spend_utxos ?? [];
+  return {
+    count: items.length,
+    sats: items.reduce((s, [, out]) => s + outputValue(out?.content), 0),
+  };
 }

@@ -141,7 +141,25 @@ export function ensureSchema(d: DatabaseSync = getDb()): void {
       prev_hash         TEXT,
       main_hash         TEXT NOT NULL,
       main_time         INTEGER,
-      shield_delta_sats INTEGER NOT NULL
+      shield_delta_sats INTEGER NOT NULL,
+      coinbase_sats     INTEGER NOT NULL DEFAULT 0
+    );
+    -- One row per zSide transaction (coinbase excluded). balance_sats is the
+    -- Orchard bundle's value balance, NULL for a transparent-only transaction.
+    CREATE TABLE IF NOT EXISTS zside_txs (
+      height       INTEGER NOT NULL,
+      tx_index     INTEGER NOT NULL,
+      balance_sats INTEGER,
+      actions      INTEGER NOT NULL DEFAULT 0,
+      inputs       INTEGER NOT NULL DEFAULT 0,
+      outputs      INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (height, tx_index)
+    );
+    -- Latest zSide-wide summaries that aren't per block (JSON by key).
+    CREATE TABLE IF NOT EXISTS zside_state (
+      key        TEXT PRIMARY KEY,
+      json       TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS zside_snapshots (
       taken_at         INTEGER NOT NULL,
@@ -157,6 +175,14 @@ export function ensureSchema(d: DatabaseSync = getDb()): void {
       value TEXT NOT NULL
     );
   `);
+  // Columns added after a table first shipped (CREATE TABLE IF NOT EXISTS
+  // leaves an existing table as it was).
+  const zsideCols = (d.prepare("PRAGMA table_info(zside_blocks)").all() as { name: string }[]).map(
+    (c) => c.name,
+  );
+  if (!zsideCols.includes("coinbase_sats")) {
+    d.exec("ALTER TABLE zside_blocks ADD COLUMN coinbase_sats INTEGER NOT NULL DEFAULT 0");
+  }
 }
 
 // ── Thin query helpers (synchronous — node:sqlite is a sync API) ──────────────

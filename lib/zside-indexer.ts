@@ -9,7 +9,11 @@ import {
   ZSIDE_PARSER_VERSION,
   parseZsideBlock,
   sumTransparent,
+  summarizeBundle,
+  summarizeUtxos,
+  type ZsidePendingBundle,
   type ZsideUtxo,
+  type ZsideWithdrawals,
   type ZsideVerboseBlock,
 } from "./zside";
 import { all, ensureSchema, get, run, tx, getMeta, setMeta } from "./db";
@@ -78,7 +82,9 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
   if (getMeta(META_VERSION) !== String(ZSIDE_PARSER_VERSION)) {
     tx(() => {
       run("DELETE FROM zside_blocks");
+      run("DELETE FROM zside_txs");
       run("DELETE FROM zside_snapshots");
+      run("DELETE FROM zside_state");
       setMeta(META_VERSION, String(ZSIDE_PARSER_VERSION));
     });
   }
@@ -112,6 +118,7 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
     if (h < localTip) {
       reorgDepth = localTip - h;
       run("DELETE FROM zside_blocks WHERE height > ?", h);
+      run("DELETE FROM zside_txs WHERE height > ?", h);
       log(`[zside] reorg: dropped ${reorgDepth} block(s) above ${h}`);
       localTip = h >= 0 ? h : null;
     }
@@ -148,15 +155,29 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
     tx(() => {
       for (const r of rows) {
         run(
-          `INSERT INTO zside_blocks (height, hash, prev_hash, main_hash, main_time, shield_delta_sats)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO zside_blocks
+             (height, hash, prev_hash, main_hash, main_time, shield_delta_sats, coinbase_sats)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           r.height,
           r.hash,
           r.prevHash,
           r.mainHash,
           times.get(r.mainHash) ?? null,
           r.shieldDeltaSats,
+          r.coinbaseSats,
         );
+        for (const t of r.txs) {
+          run(
+            `INSERT INTO zside_txs (height, tx_index, balance_sats, actions, inputs, outputs)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            t.height,
+            t.txIndex,
+            t.balanceSats,
+            t.actions,
+            t.inputs,
+            t.outputs,
+          );
+        }
       }
     });
     blocksInserted += rows.length;
@@ -171,6 +192,28 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
   const utxos = await zside<ZsideUtxo[]>("list_utxos");
   const transparent = sumTransparent(utxos);
   const wealth = await zside<number>("sidechain_wealth");
+
+  // Chain-wide summaries that aren't per block: where transparent coins came
+  // from and how they're spread, and withdrawals in progress.
+  const withdrawals: ZsideWithdrawals = {
+    pendingBundle: summarizeBundle(
+      await zside<ZsidePendingBundle | null>("pending_withdrawal_bundle"),
+    ),
+    lastFailedHeight: await zside<number | null>("latest_failed_withdrawal_bundle_height"),
+  };
+  const stamp = now();
+  for (const [key, value] of [
+    ["holdings", summarizeUtxos(utxos)],
+    ["withdrawals", withdrawals],
+  ] as const) {
+    run(
+      `INSERT INTO zside_state (key, json, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
+      key,
+      JSON.stringify(value),
+      stamp,
+    );
+  }
   // One row per distinct state: an unchanged re-check just moves the latest
   // row's timestamp forward, so a 5-minute timer doesn't pile up duplicates.
   const latest = get<{
@@ -180,7 +223,7 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
     transparent_sats: number;
     wealth_sats: number;
   }>("SELECT * FROM zside_snapshots ORDER BY taken_at DESC LIMIT 1");
-  const takenAt = now();
+  const takenAt = stamp;
   if (
     latest &&
     latest.sidechain_height === nodeTip &&

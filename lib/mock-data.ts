@@ -110,12 +110,18 @@ export function getDemoDashboardData(
     stats,
     grandTotalFeesSats,
     grandTotalBmmCommitments,
-    zside: demoZside(stats[0]?.series.map((p) => p.date) ?? []),
+    zside: demoZside(
+      stats[0]?.series.map((p) => p.date) ?? [],
+      stats.find((s) => s.chain.slot === 98) ?? null,
+    ),
   };
 }
 
 /** Invented zSide split: a shielded pool that grows over the window. */
-function demoZside(dates: string[]): NonNullable<DashboardData["zside"]> {
+function demoZside(
+  dates: string[],
+  l1: DrivechainStats | null,
+): NonNullable<DashboardData["zside"]> {
   const shieldedSats = 2_450_000_000;
   const transparentSats = 9_870_000_000;
   return {
@@ -128,5 +134,34 @@ function demoZside(dates: string[]): NonNullable<DashboardData["zside"]> {
       date,
       shieldedSats: Math.round((shieldedSats * (i + 1)) / dates.length),
     })),
+    days: dates.map((date, i) => {
+      const shieldIn = Math.round(shieldedSats / dates.length) + (i % 3) * 20_000_000;
+      return {
+        date,
+        shieldInSats: shieldIn,
+        shieldOutSats: (i % 3) * 20_000_000,
+        meltSats: Math.round(shieldIn * 0.4),
+        castSats: (i % 3) * 8_000_000,
+        txs: 18 + (i % 5) * 3,
+        shieldedTxs: 6 + (i % 4),
+        actions: 14 + (i % 4) * 2,
+        blocks: 40 + (i % 6),
+        feesSats: 22_000 + (i % 4) * 3_000,
+      };
+    }),
+    avgBlockSeconds: 2_100,
+    holdings: {
+      origins: {
+        deposit: { count: 41, sats: 7_200_000_000 },
+        reward: { count: 380, sats: 520_000 },
+        payment: { count: 96, sats: 2_669_480_000 },
+      },
+      addresses: 212,
+      largestSats: 1_100_000_000,
+      top10Sats: 4_300_000_000,
+      queuedWithdrawals: { count: 2, sats: 150_000_000 },
+    },
+    withdrawals: { pendingBundle: { count: 3, sats: 410_000_000 }, lastFailedHeight: null },
+    l1,
   };
 }

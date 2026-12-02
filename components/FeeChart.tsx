@@ -1,11 +1,10 @@
 import Link from "next/link";
 import type { DrivechainStats, FeePoint } from "@/lib/types";
 import type { Drivechain } from "@/lib/types";
-import { SATS_PER_COIN } from "@/lib/config";
 import {
+  axisCoinFormatter,
   feeFormatter,
   formatCoins,
-  formatCoinsCompact,
   formatInt,
   formatSatsCompact,
 } from "@/lib/format";
@@ -325,14 +324,6 @@ export default function FeeChart({
       <p className="mt-2 text-xs text-neutral-500">{copy.caption}</p>
     </div>
   );
-}
-
-/** Coin formatter for axis ticks `stepSats` apart: ≥2 decimals, more if needed. */
-function axisCoinFormatter(stepSats: number): (sats: number) => string {
-  const stepCoins = stepSats / SATS_PER_COIN;
-  if (stepCoins >= 1) return formatCoinsCompact;
-  const decimals = Math.min(8, Math.max(2, Math.ceil(-Math.log10(stepCoins)) + 1));
-  return (sats) => formatCoins(sats, decimals);
 }
 
 /**

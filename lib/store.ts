@@ -44,7 +44,13 @@ import {
 import { get, all, getMeta } from "./db";
 import { finalizeStats } from "./aggregate";
 import { utcDate } from "./bmm";
-import { dailyShielded } from "./zside";
+import {
+  ZSIDE_SLOT,
+  dailyActivity,
+  dailyShielded,
+  type ZsideHoldings,
+  type ZsideWithdrawals,
+} from "./zside";
 import {
   dailyBalances,
   dailyFlows,
@@ -207,10 +213,16 @@ function recentBlockSeconds(
  * the shielded pool at the end of each of `dates`. undefined when the store has
  * no zSide blocks, so the panel stays hidden on a store without zSide data.
  */
-export function loadZside(dates: string[]): ZsidePoolView | null | undefined {
-  const blocks = all<{ height: number; shield_delta_sats: number; main_time: number | null }>(
-    "SELECT height, shield_delta_sats, main_time FROM zside_blocks ORDER BY height",
-  );
+export function loadZside(
+  dates: string[],
+  stats: DrivechainStats[] = [],
+): ZsidePoolView | null | undefined {
+  const blocks = all<{
+    height: number;
+    shield_delta_sats: number;
+    main_time: number | null;
+    coinbase_sats: number;
+  }>("SELECT height, shield_delta_sats, main_time, coinbase_sats FROM zside_blocks ORDER BY height");
   if (blocks.length === 0) return undefined;
   const snap = get<{
     taken_at: number;
@@ -229,6 +241,27 @@ export function loadZside(dates: string[]): ZsidePoolView | null | undefined {
     dates,
     utcDate,
   );
+  const txs = all<{ height: number; balance_sats: number | null; actions: number }>(
+    "SELECT height, balance_sats, actions FROM zside_txs",
+  );
+  const days = dailyActivity(
+    blocks.map((b) => ({ height: b.height, time: b.main_time, coinbaseSats: b.coinbase_sats })),
+    txs.map((t) => ({ height: t.height, balanceSats: t.balance_sats, actions: t.actions })),
+    dates,
+    utcDate,
+  );
+  // Mean spacing of the window's blocks, by their L1 anchor times.
+  const inWindow = blocks
+    .filter((b) => b.main_time != null && dates.includes(utcDate(b.main_time)))
+    .map((b) => b.main_time!);
+  const avgBlockSeconds =
+    inWindow.length >= 2
+      ? (Math.max(...inWindow) - Math.min(...inWindow)) / (inWindow.length - 1)
+      : undefined;
+  const state = <T,>(key: string): T | null => {
+    const row = get<{ json: string }>("SELECT json FROM zside_state WHERE key = ?", key);
+    return row ? (JSON.parse(row.json) as T) : null;
+  };
   return {
     shieldedSats: snap.shielded_sats,
     transparentSats: snap.transparent_sats,
@@ -236,6 +269,11 @@ export function loadZside(dates: string[]): ZsidePoolView | null | undefined {
     sidechainHeight: snap.sidechain_height,
     checkedAt: snap.taken_at,
     series: dates.map((date, i) => ({ date, shieldedSats: daily[i] })),
+    days,
+    avgBlockSeconds,
+    holdings: state<ZsideHoldings>("holdings"),
+    withdrawals: state<ZsideWithdrawals>("withdrawals"),
+    l1: stats.find((s) => s.chain.slot === ZSIDE_SLOT) ?? null,
   };
 }
 
@@ -450,7 +488,7 @@ export async function getStoredDashboardData(
         })
       : null,
     totalTreasurySats,
-    zside: loadZside(dates),
+    zside: loadZside(dates, stats),
     note:
       grandTotalBmmCommitments > 0 && grandTotalFeesSats === 0
         ? "No BMM bid in this window paid a fee, so the headline is commitment activity."

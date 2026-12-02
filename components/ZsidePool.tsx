@@ -1,14 +1,15 @@
 import type { ZsidePoolView } from "@/lib/types";
-import { KNOWN_DRIVECHAINS, SATS_PER_COIN } from "@/lib/config";
-import { formatCoins, formatCoinsCompact, formatInt, formatPct } from "@/lib/format";
+import { KNOWN_DRIVECHAINS } from "@/lib/config";
+import DailyBars from "@/components/DailyBars";
+import { axisCoinFormatter, formatCoins, formatInt, formatPct } from "@/lib/format";
 
 // zSide is the one drivechain with a shielded pool, so its privacy split gets a
 // panel of its own: the headline figures, a split bar, and the shielded pool
 // at the end of each day. The colour is zSide's series colour from the shared
 // palette (already validated on the dark surface); transparent coins are a
 // neutral, so only the shielded side carries hue.
-const ZSIDE_COLOR = KNOWN_DRIVECHAINS.find((c) => c.slot === 98)?.color ?? "#008300";
-const NEUTRAL = "#525252";
+export const ZSIDE_COLOR = KNOWN_DRIVECHAINS.find((c) => c.slot === 98)?.color ?? "#008300";
+export const NEUTRAL = "#737373";
 
 export default function ZsidePool({ pool }: { pool: ZsidePoolView | null }) {
   return (
@@ -140,7 +141,17 @@ function SplitDonut({
   );
 }
 
-function Figure({ label, value, swatch }: { label: string; value: string; swatch?: string }) {
+export function Figure({
+  label,
+  value,
+  swatch,
+  sub,
+}: {
+  label: string;
+  value: string;
+  swatch?: string;
+  sub?: string;
+}) {
   return (
     <div>
       <dt className="flex items-center gap-1.5 text-xs text-neutral-500">
@@ -156,110 +167,32 @@ function Figure({ label, value, swatch }: { label: string; value: string; swatch
       <dd className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-neutral-100">
         {value}
       </dd>
+      {sub ? <dd className="mt-0.5 text-xs tabular-nums text-neutral-500">{sub}</dd> : null}
     </div>
   );
 }
-
-// Geometry matches FeeChart (same viewBox units, gutter and type size) so the
-// charts read as one system.
-const W = 520;
-const H = 200;
-const FONT = 11;
-const padL = 4;
-const padR = 58;
-const padT = 8;
-const padB = 22;
-const plotW = W - padL - padR;
-const plotH = H - padT - padB;
-const BAR_GAP = 2;
 
 /** End-of-day shielded pool, one bar per day; hover a bar for its exact value. */
 function ShieldedChart({ series }: { series: ZsidePoolView["series"] }) {
-  const n = series.length;
   const max = Math.max(0, ...series.map((p) => p.shieldedSats));
-  if (n === 0 || max === 0) {
-    return (
-      <div className="mt-3 w-full rounded-lg border border-neutral-800 bg-neutral-900/40 px-4 py-8 text-center">
-        <p className="text-sm text-neutral-400">Nothing was shielded in this window.</p>
-      </div>
-    );
-  }
-  const toH = (v: number) => (v / max) * plotH;
-  const barW = plotW / n - BAR_GAP;
-  const axis = axisFormatter(max / 4);
   return (
-    <div className="mt-3 w-full">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="h-auto w-full"
-        role="img"
-        aria-label="ECX in zSide's shielded pool at the end of each day"
-      >
-        {[0.25, 0.5, 0.75, 1].map((f) => {
-          const y = padT + plotH - toH(max * f);
-          return (
-            <g key={f}>
-              <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="#262626" strokeWidth={1} />
-              <text
-                x={W - 2}
-                y={y + 3}
-                textAnchor="end"
-                className="fill-neutral-500"
-                fontSize={FONT}
-              >
-                {axis(max * f)}
-              </text>
-            </g>
-          );
-        })}
-        {series.map((p, i) => {
-          if (p.shieldedSats <= 0) return null;
-          const h = Math.max(toH(p.shieldedSats), 0.75);
-          const x = padL + i * (plotW / n) + BAR_GAP / 2;
-          return (
-            <g key={p.date}>
-              {/* full-height hit target, larger than the bar */}
-              <rect x={x} y={padT} width={barW} height={plotH} fill="transparent">
-                <title>{`${p.date} — ${formatCoins(p.shieldedSats, 4)} shielded`}</title>
-              </rect>
-              <rect
-                x={x}
-                y={padT + plotH - h}
-                width={barW}
-                height={h}
-                rx={Math.min(1.5, h / 2)}
-                fill={ZSIDE_COLOR}
-                pointerEvents="none"
-              />
-            </g>
-          );
-        })}
-        {[...new Set([0, Math.floor(n / 2), n - 1])].map((i) => {
-          const first = i === 0 && n > 1;
-          const x = first ? padL : padL + i * (plotW / n) + barW / 2;
-          return (
-            <text
-              key={i}
-              x={x}
-              y={H - 6}
-              textAnchor={first ? "start" : "middle"}
-              className="fill-neutral-500"
-              fontSize={FONT}
-            >
-              {series[i].date.slice(5)}
-            </text>
-          );
-        })}
-      </svg>
-      <p className="mt-2 text-xs text-neutral-500">ECX shielded at the end of each day</p>
+    <div className="mt-3">
+      <DailyBars
+        dates={series.map((p) => p.date)}
+        up={[
+          {
+            key: "shielded",
+            label: "Shielded",
+            color: ZSIDE_COLOR,
+            values: series.map((p) => p.shieldedSats),
+          },
+        ]}
+        format={(v) => formatCoins(v, 4)}
+        axisFormat={axisCoinFormatter(max / 4)}
+        aria="ECX in zSide's shielded pool at the end of each day"
+        caption="ECX shielded at the end of each day"
+        emptyText="Nothing was shielded in this window."
+      />
     </div>
   );
-}
-
-/** Axis ticks `stepSats` apart: compact above 1 ECX per step, else enough decimals to differ. */
-function axisFormatter(stepSats: number): (sats: number) => string {
-  const step = stepSats / SATS_PER_COIN;
-  if (step >= 1) return formatCoinsCompact;
-  const decimals = Math.min(8, Math.max(2, Math.ceil(-Math.log10(step)) + 1));
-  return (sats) => formatCoins(sats, decimals);
 }

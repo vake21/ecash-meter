@@ -4,6 +4,13 @@ import { loadDashboard } from "@/lib/dashboard";
 import { parseWindowDays } from "@/lib/config";
 import ZsidePool from "@/components/ZsidePool";
 import {
+  ChainActivity,
+  OnL1,
+  ShieldingActivity,
+  TransparentCoins,
+  Withdrawals,
+} from "@/components/ZsideSections";
+import {
   DataBadges,
   PageShell,
   SiteFooter,
@@ -82,6 +89,15 @@ export default async function ZsidePage({
         <>
           <WindowSelector selected={selectedWindow} shownDays={windowDays} />
           <ZsidePool pool={zside} />
+          {zside ? (
+            <>
+              <ShieldingActivity pool={zside} />
+              <ChainActivity pool={zside} />
+              <TransparentCoins holdings={zside.holdings} transparentSats={zside.transparentSats} />
+              <Withdrawals withdrawals={zside.withdrawals} holdings={zside.holdings} />
+              <OnL1 pool={zside} windowDays={windowDays} />
+            </>
+          ) : null}
           <Method />
         </>
       )}
@@ -121,9 +137,16 @@ function Method() {
           (unclaimed fees, or a withdrawal in flight) is noted under the figures.
         </li>
         <li>
+          <span className="text-neutral-200">What can&apos;t be measured:</span> who
+          holds shielded coins, how many people hold them, or how much any one of
+          them has. That is exactly what the shielded pool hides, so no figure here
+          tries to.
+        </li>
+        <li>
           Melts and casts (zSide&apos;s privacy-preserving way to shield and
           unshield in standard amounts over several days) are counted as their
-          pieces confirm.
+          pieces confirm, and told apart from plain shields by their power-of-two
+          sizes, which is why their shares are marked as estimates.
         </li>
       </ul>
     </section>

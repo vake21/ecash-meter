@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  classifyBundle,
+  dailyActivity,
   dailyShielded,
+  summarizeUtxos,
   parseZsideBlock,
   sumTransparent,
   type ZsideUtxo,
@@ -76,4 +79,65 @@ test("dailyShielded carries the running pool forward by day", () => {
   ];
   const dates = ["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23"];
   assert.deepEqual(dailyShielded(blocks, dates, toDate), [0, 0, 500, 500, 600]);
+});
+
+test("parser records each transaction and the fees the block producer claimed", () => {
+  const r = parseZsideBlock(20, "cc", block(20));
+  assert.equal(r.coinbaseSats, 1_000);
+  assert.equal(r.txs.length, 1);
+  assert.equal(r.txs[0].balanceSats, -869_999_000);
+  assert.equal(r.txs[0].actions, 2);
+  const t12 = parseZsideBlock(12, "bb", block(12)).txs[0];
+  assert.equal(t12.balanceSats, null);
+  assert.equal(t12.outputs, 2);
+});
+
+test("classifyBundle spots melt and cast pieces by their sizes", () => {
+  assert.equal(classifyBundle(null), null);
+  assert.equal(classifyBundle(0), "private");
+  assert.equal(classifyBundle(-(2 ** 30)), "melt");
+  assert.equal(classifyBundle(-(2 ** 40)), "melt"); // above 2^31: no bitwise overflow
+  assert.equal(classifyBundle(-869_999_000), "shield");
+  // Real cast piece from block 14: 2^22 sats out plus the standard 1,000-sat fee.
+  assert.equal(classifyBundle(4_195_304), "cast");
+  assert.equal(classifyBundle(95_803_696), "unshield");
+});
+
+test("summarizeUtxos splits transparent coins by origin and address", () => {
+  const h = summarizeUtxos(load<ZsideUtxo[]>("list_utxos.json"));
+  const total = h.origins.deposit.sats + h.origins.reward.sats + h.origins.payment.sats;
+  assert.equal(total, 10_447_090_184);
+  assert.ok(h.addresses > 0 && h.top10Sats <= total && h.largestSats <= h.top10Sats);
+  assert.equal(h.queuedWithdrawals.count, 0);
+});
+
+test("dailyActivity buckets transactions, actions, blocks and fees by day", () => {
+  const day = (d: number) => Date.UTC(2026, 10, d, 12) / 1000;
+  const toDate = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
+  const days = dailyActivity(
+    [
+      { height: 1, time: day(20), coinbaseSats: 1_000 },
+      { height: 2, time: day(21), coinbaseSats: 2_000 },
+      { height: 3, time: null, coinbaseSats: 5_000 }, // undated: left out
+    ],
+    [
+      { height: 1, balanceSats: -1024, actions: 2 }, // melt
+      { height: 1, balanceSats: null, actions: 0 }, // transparent
+      { height: 2, balanceSats: 4_195_304, actions: 2 }, // cast
+      { height: 3, balanceSats: -5, actions: 2 },
+    ],
+    ["2026-11-20", "2026-11-21"],
+    toDate,
+  );
+  assert.deepEqual(
+    days.map((d) => [d.blocks, d.txs, d.shieldedTxs, d.actions, d.feesSats]),
+    [
+      [1, 2, 1, 2, 1_000],
+      [1, 1, 1, 2, 2_000],
+    ],
+  );
+  assert.equal(days[0].shieldInSats, 1024);
+  assert.equal(days[0].meltSats, 1024);
+  assert.equal(days[1].shieldOutSats, 4_195_304);
+  assert.equal(days[1].castSats, 4_195_304);
 });
