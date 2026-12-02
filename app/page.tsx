@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { loadDashboard } from "@/lib/dashboard";
 import { parseWindowDays } from "@/lib/config";
 import { ZSIDE_SLOT } from "@/lib/zside";
@@ -216,7 +215,15 @@ export default async function Home({
             <h2 className="text-base font-semibold tracking-tight text-neutral-100">
               Last {windowDays} {windowDays === 1 ? "day" : "days"}
             </h2>
-            <ChartLegend chains={legendChains} />
+            {/* Chain names link to a chain's own data page where it has one. */}
+            <ChartLegend
+              chains={legendChains}
+              linkFor={(c) =>
+                c.slot === ZSIDE_SLOT && zside !== undefined
+                  ? `/zside?window=${selectedWindow}`
+                  : undefined
+              }
+            />
           </div>
           {/* One row that scrolls sideways. Each chart has a fixed width, so
               the next one peeks in at the right edge — the cue that there is
@@ -318,16 +325,6 @@ export default async function Home({
                               ({r.chain.ticker})
                             </span>
                           </div>
-                          {/* zSide's privacy stats live on their own page. */}
-                          {r.chain.slot === ZSIDE_SLOT && zside !== undefined ? (
-                            <Link
-                              href={`/zside?window=${selectedWindow}`}
-                              className="text-xs text-brand transition-colors hover:text-neutral-100"
-                            >
-                              Shielded vs. transparent
-                              <span aria-hidden="true"> →</span>
-                            </Link>
-                          ) : null}
                         </div>
                       </div>
                     </td>
