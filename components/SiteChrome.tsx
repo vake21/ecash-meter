@@ -20,12 +20,15 @@ import { formatInt } from "@/lib/format";
 export function WindowSelector({
   selected,
   shownDays,
+  className = "mb-4 justify-end",
 }: {
   selected: WindowDays;
   shownDays: number;
+  /** Placement classes; the default puts it on its own right-aligned line. */
+  className?: string;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-end gap-3 text-xs">
+    <div className={`flex flex-wrap items-center gap-3 text-xs ${className}`}>
       {shownDays < selected ? (
         <span className="text-neutral-500">
           Only {shownDays} {shownDays === 1 ? "day" : "days"} of history so far

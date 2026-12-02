@@ -145,16 +145,20 @@ export default async function Home({
           </div>
         ) : null}
 
-        <WindowSelector selected={selectedWindow} shownDays={windowDays} />
-
         {/* charts — a horizontally scrolling row, same dates on every x-axis, same colour per
             drivechain. No legend here: the drivechain row under the header
             carries each chain's colour, and every bar names its chain on hover. */}
         <section className="mb-10">
-          <div className="mb-4">
+          {/* the window choice shares the heading's line to save height */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 className="text-base font-semibold tracking-tight text-neutral-100">
               Last {windowDays} {windowDays === 1 ? "day" : "days"}
             </h2>
+            <WindowSelector
+              selected={selectedWindow}
+              shownDays={windowDays}
+              className="justify-end"
+            />
           </div>
           {/* One row that scrolls sideways. Each chart has a fixed width, so
               the next one peeks in at the right edge — the cue that there is
