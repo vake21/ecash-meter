@@ -7,7 +7,7 @@ import SidechainName from "@/components/SidechainName";
 import PendingWithdrawals from "@/components/PendingWithdrawals";
 import { orderByCustody } from "@/lib/aggregate";
 import type { PendingProposalView } from "@/lib/types";
-import FeeChart, { ChartLegend, type ChartMetric } from "@/components/FeeChart";
+import FeeChart, { type ChartMetric } from "@/components/FeeChart";
 import ChainNav, { chainHref } from "@/components/ChainNav";
 import {
   DataBadges,
@@ -102,19 +102,6 @@ export default async function Home({
   // as balances change. (The cards and charts keep the headline ranking.)
   const tableRows = orderByCustody(stats);
 
-  const legendChains = stats
-    .filter((r) =>
-      r.series.some(
-        (p) =>
-          p.bmmCount > 0 ||
-          p.feeSats > 0 ||
-          (p.treasurySats ?? 0) > 0 ||
-          (p.depositSats ?? 0) > 0 ||
-          (p.withdrawalSats ?? 0) > 0,
-      ),
-    )
-    .map((r) => r.chain);
-
   // Fee amounts pick their unit per group, so satoshi-scale totals show as sats
   // rather than rounding away to "0.00 BTC". The two tiles key off the window
   // total so they always agree; the table column keys off its own largest row.
@@ -159,6 +146,47 @@ export default async function Home({
         ) : null}
 
         <WindowSelector selected={selectedWindow} shownDays={windowDays} />
+
+        {/* charts — a horizontally scrolling row, same dates on every x-axis, same colour per
+            drivechain. No legend here: the drivechain row under the header
+            carries each chain's colour, and every bar names its chain on hover. */}
+        <section className="mb-10">
+          <div className="mb-4">
+            <h2 className="text-base font-semibold tracking-tight text-neutral-100">
+              Last {windowDays} {windowDays === 1 ? "day" : "days"}
+            </h2>
+          </div>
+          {/* One row that scrolls sideways. Each chart has a fixed width, so
+              the next one peeks in at the right edge — the cue that there is
+              more — and scroll-snap lands every swipe on a chart's left edge.
+              The strip bleeds into the page gutter (-mx-6 px-6) so a chart
+              can scroll all the way to the edge rather than clipping early.
+              It is focusable, so the arrow keys scroll it too. */}
+          <div
+            role="region"
+            aria-label="Charts — scroll sideways for more"
+            tabIndex={0}
+            className="-mx-6 snap-x snap-mandatory scroll-px-6 overflow-x-auto px-6 pb-3 [scrollbar-color:#404040_transparent] [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+          >
+            <div className="flex gap-5">
+              {charts.map((c) => (
+                <div
+                  key={c.metric}
+                  className="w-[min(85vw,30rem)] shrink-0 snap-start"
+                >
+                  <ChartPanel title={c.title}>
+                    <FeeChart
+                      stats={stats}
+                      windowDays={windowDays}
+                      metric={c.metric}
+                      showLegend={false}
+                    />
+                  </ChartPanel>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* summary cards */}
         <section className="mb-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -213,47 +241,6 @@ export default async function Home({
               />
             </>
           )}
-        </section>
-
-        {/* charts — a horizontally scrolling row, same dates on every x-axis, same colour per
-            drivechain, one shared legend */}
-        <section className="mb-10">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <h2 className="text-base font-semibold tracking-tight text-neutral-100">
-              Last {windowDays} {windowDays === 1 ? "day" : "days"}
-            </h2>
-            <ChartLegend chains={legendChains} />
-          </div>
-          {/* One row that scrolls sideways. Each chart has a fixed width, so
-              the next one peeks in at the right edge — the cue that there is
-              more — and scroll-snap lands every swipe on a chart's left edge.
-              The strip bleeds into the page gutter (-mx-6 px-6) so a chart
-              can scroll all the way to the edge rather than clipping early.
-              It is focusable, so the arrow keys scroll it too. */}
-          <div
-            role="region"
-            aria-label="Charts — scroll sideways for more"
-            tabIndex={0}
-            className="-mx-6 snap-x snap-mandatory scroll-px-6 overflow-x-auto px-6 pb-3 [scrollbar-color:#404040_transparent] [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
-          >
-            <div className="flex gap-5">
-              {charts.map((c) => (
-                <div
-                  key={c.metric}
-                  className="w-[min(85vw,30rem)] shrink-0 snap-start"
-                >
-                  <ChartPanel title={c.title}>
-                    <FeeChart
-                      stats={stats}
-                      windowDays={windowDays}
-                      metric={c.metric}
-                      showLegend={false}
-                    />
-                  </ChartPanel>
-                </div>
-              ))}
-            </div>
-          </div>
         </section>
 
         {/* Drivechains table with Pending Activation beside it on wide screens,

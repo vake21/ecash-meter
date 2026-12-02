@@ -2,9 +2,11 @@ import Link from "next/link";
 import type { Drivechain } from "@/lib/types";
 
 // The drivechain navigation under the site title: every chain by name, the
-// anchor for each chain's own data page. A chain with a page is a link (with an
-// arrow, so a link never reads as colour alone); one without a page yet is a
-// plain label. The swatch is the chain's series colour, matching the charts.
+// anchor for each chain's own data page. A chain with a page is a link (the
+// whole pill); one without a page yet is a plain label. Linked pills are
+// brighter and lift on hover; plain ones are dimmed. The swatch is the chain's
+// series colour, matching the charts, so this row also serves as the charts'
+// colour key.
 
 /** Chains that have their own data page, by slot. */
 export const CHAIN_PAGES: Record<number, string> = {
@@ -69,11 +71,6 @@ export default function ChainNav({
                   >
                     {swatch}
                     {c.name}
-                    {current ? null : (
-                      <span aria-hidden="true" className="text-brand">
-                        →
-                      </span>
-                    )}
                   </Link>
                 ) : (
                   <span className={`${base} bg-white/[0.02] text-neutral-300 ring-white/[0.07]`}>
