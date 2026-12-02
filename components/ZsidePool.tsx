@@ -14,9 +14,9 @@ export default function ZsidePool({ pool }: { pool: ZsidePoolView | null }) {
   return (
     <section className="panel rounded-2xl px-5 pb-6 pt-6 sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-base font-semibold tracking-tight text-neutral-100">
-          zSide privacy
-        </h2>
+        <h3 className="text-base font-semibold tracking-tight text-neutral-100">
+          Shielded vs. transparent
+        </h3>
         {pool ? (
           <p className="text-xs tabular-nums text-neutral-500">
             as of zSide block #{formatInt(pool.sidechainHeight)} · checked{" "}
@@ -70,7 +70,7 @@ function PoolBody({ pool }: { pool: ZsidePoolView }) {
           : ""}
       </p>
 
-      <h3 className="mt-6 text-sm font-medium text-neutral-300">Shielded pool</h3>
+      <h4 className="mt-6 text-sm font-medium text-neutral-300">Shielded pool</h4>
       <ShieldedChart series={pool.series} />
     </>
   );
