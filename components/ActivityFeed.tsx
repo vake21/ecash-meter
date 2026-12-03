@@ -132,7 +132,7 @@ export default function ActivityFeed({ initialEvents, limit, explorerUrl }: Prop
           id="activity-heading"
           className="text-base font-semibold tracking-tight text-neutral-100"
         >
-          Recent activity
+          Recent Activity
         </h2>
         <p className="flex items-center gap-1.5 text-xs text-neutral-500" aria-live="polite">
           <span

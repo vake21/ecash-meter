@@ -223,7 +223,7 @@ test("the feed's server render lists events, links only with an explorer, no clo
     );
 
   const plain = render(null);
-  assert.match(plain, /Recent activity/);
+  assert.match(plain, /Recent Activity/);
   assert.match(plain, /Withdrawal/);
   assert.match(plain, /−0\.2500 ECX/);
   assert.match(plain, /\+1\.0000 ECX/);
