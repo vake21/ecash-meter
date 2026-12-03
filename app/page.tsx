@@ -332,11 +332,8 @@ export default async function Home({
                         <span className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-800">
                           {r.shareOfTotal > 0 ? (
                             <span
-                              className="block h-full rounded-full"
-                              style={{
-                                width: `${Math.max(r.shareOfTotal * 100, 2)}%`,
-                                backgroundColor: r.chain.color,
-                              }}
+                              className="block h-full rounded-full bg-white"
+                              style={{ width: `${Math.max(r.shareOfTotal * 100, 2)}%` }}
                             />
                           ) : null}
                         </span>
