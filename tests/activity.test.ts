@@ -235,7 +235,7 @@ test("the feed's server render lists events, links only with an explorer, no clo
 
   const linked = render("https://explorer.example.org");
   assert.match(linked, /href="https:\/\/explorer\.example\.org\/block\/hash983005"/);
-  assert.match(linked, new RegExp(`href="https://explorer\\.example\\.org/tx/${TXC}"`));
-  // Deposits show only their block, not their transaction id.
-  assert.doesNotMatch(linked, new RegExp(`/tx/(${TXA}|${TXB})`));
+  // Deposits and withdrawals show only their block, not their transaction id.
+  assert.doesNotMatch(linked, /\/tx\//);
+  assert.doesNotMatch(plain, / · tx /);
 });
