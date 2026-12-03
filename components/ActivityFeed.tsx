@@ -175,7 +175,7 @@ export default function ActivityFeed({ initialEvents, limit, explorerUrl }: Prop
               <span className="min-w-[8rem] tabular-nums text-neutral-200">{amountText(e)}</span>
               <span className="tabular-nums text-neutral-400">
                 block {link(`block/${e.blockHash}`, `#${formatInt(e.height)}`)}
-                {e.txid ? (
+                {e.txid && e.kind !== "deposit" ? (
                   <>
                     {" · tx "}
                     {link(`tx/${e.txid}`, `${e.txid.slice(0, 8)}…`)}
