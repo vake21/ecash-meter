@@ -440,7 +440,7 @@ function PendingProposals({
   avgBlockSeconds?: number;
 }) {
   const rows = [...(proposals ?? [])].sort(
-    (a, b) => a.slot - b.slot || a.proposalHeight - b.proposalHeight,
+    (a, b) => b.votes - a.votes || a.slot - b.slot || a.proposalHeight - b.proposalHeight,
   );
   // A compact list rather than a table: it sits in a narrow column beside the
   // Drivechains table, where five table columns wouldn't fit.

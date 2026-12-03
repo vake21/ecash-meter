@@ -30,6 +30,11 @@ export default function PendingWithdrawals({ initial, avgBlockSeconds }: Props) 
     return () => window.removeEventListener(ACTIVITY_EVENT, onActivity);
   }, []);
 
+  // Most votes first; sorted here so each poll's list re-ranks too.
+  const rows = [...(bundles ?? [])].sort(
+    (a, b) => b.votes - a.votes || a.slot - b.slot || a.proposalHeight - b.proposalHeight,
+  );
+
   // On wide screens it fills its column, whose height the feed sets, and the
   // list scrolls inside it; stacked, the list scrolls past a fixed height.
   return (
@@ -50,7 +55,7 @@ export default function PendingWithdrawals({ initial, avgBlockSeconds }: Props) 
         </p>
       ) : (
         <ul className="mx-2 mb-2 mt-2 max-h-[20rem] min-h-0 flex-1 overflow-y-auto lg:max-h-none [scrollbar-color:#404040_transparent] [scrollbar-width:thin]">
-          {bundles.map((b) => {
+          {rows.map((b) => {
             const progress = Math.min(b.votes / b.votesNeeded, 1);
             const left = approxDuration(b.blocksLeft, avgBlockSeconds);
             return (
