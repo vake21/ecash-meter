@@ -20,8 +20,7 @@ export default function ZsidePool({ pool }: { pool: ZsidePoolView | null }) {
         </h3>
         {pool ? (
           <p className="text-xs tabular-nums text-neutral-500">
-            as of zSide block #{formatInt(pool.sidechainHeight)} · checked{" "}
-            {new Date(pool.checkedAt * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC
+            as of zSide block #{formatInt(pool.sidechainHeight)}
           </p>
         ) : null}
       </div>

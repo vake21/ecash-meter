@@ -200,6 +200,11 @@ test("loadZside: hidden with no data, null before a snapshot, then totals and da
     { date: "2023-11-14", shieldedSats: 300 },
     { date: "2023-11-15", shieldedSats: 200 },
   ]);
+  // A dashboard window running past the last read ends at that read, so days
+  // nobody has looked at aren't drawn as quiet ones.
+  const late = loadZside(["2023-11-16", "2023-11-17"])!;
+  assert.deepEqual(late.series, view.series);
+  assert.deepEqual(late.days.map((d) => d.date), dates);
 });
 
 test("stores per-transaction rows and chain-wide summaries", async () => {

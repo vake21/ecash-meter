@@ -232,6 +232,12 @@ export function loadZside(
     wealth_sats: number;
   }>("SELECT * FROM zside_snapshots ORDER BY taken_at DESC LIMIT 1");
   if (!snap) return null;
+  // Days after the last read are unknown, not quiet: end the window there
+  // rather than draw them as zero activity or an unchanged pool.
+  const lastRead = utcDate(snap.taken_at);
+  if (dates.length > 0 && lastRead < dates[dates.length - 1]) {
+    dates = lastNDatesEnding(lastRead, dates.length);
+  }
   const daily = dailyShielded(
     blocks.map((b) => ({
       height: b.height,

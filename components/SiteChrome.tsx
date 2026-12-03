@@ -248,10 +248,13 @@ export function DataBadges({
   isDemo,
   tipHeight,
   lastBlockTime,
+  updatedPrefix = "updated",
 }: {
   isDemo: boolean;
   tipHeight: number;
   lastBlockTime?: number;
+  /** Names what was updated where a page mixes sources of different ages. */
+  updatedPrefix?: string;
 }) {
   if (isDemo) return <StatusBadge tone="demo" label="DEMO — SAMPLE DATA" />;
   const freshness = computeFreshness(lastBlockTime).label;
@@ -265,7 +268,7 @@ export function DataBadges({
       </span>
       {freshness ? (
         <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-neutral-400 ring-1 ring-white/10">
-          updated {freshness}
+          {updatedPrefix} {freshness}
         </span>
       ) : null}
     </>

@@ -26,6 +26,8 @@ export function getDb(): DatabaseSync {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     const handle = new DatabaseSync(path);
     try {
+      // The L1 and zSide indexers can overlap: wait for a lock, don't fail on it.
+      handle.exec("PRAGMA busy_timeout = 10000;");
       handle.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
       ensureSchema(handle);
     } catch (err) {

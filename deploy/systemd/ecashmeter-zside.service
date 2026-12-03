@@ -1,0 +1,29 @@
+# /etc/systemd/system/ecashmeter-zside.service
+#
+# One pass of the zSide indexer. No timer: it is started over SSH by the machine
+# that runs the zSide node, which forwards 127.0.0.1:6098 here for the duration
+# (see "zSide data through a tunnel" in deploy/README.md).
+[Unit]
+Description=eCash Meter zSide indexer — one pass over a tunnelled zSide node
+Documentation=https://github.com/vake21/ecash-meter
+
+[Service]
+Type=oneshot
+User=ecashmeter
+Group=ecashmeter
+WorkingDirectory=/srv/ecashmeter
+# Carries the L1 RPC credentials, used only to date zSide blocks.
+EnvironmentFile=/etc/ecashmeter/indexer.env
+ExecStart=/usr/bin/npm run index:zside
+TimeoutStartSec=600
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ecashmeter
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

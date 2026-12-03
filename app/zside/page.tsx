@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { loadDashboard } from "@/lib/dashboard";
 import { parseWindowDays } from "@/lib/config";
 import ZsidePool from "@/components/ZsidePool";
+import ZsideUpdated from "@/components/ZsideUpdated";
 import ChainNav, { chainHref } from "@/components/ChainNav";
 import {
   ChainActivity,
@@ -67,7 +68,14 @@ export default async function ZsidePage({
 
   return (
     <PageShell
-      badges={<DataBadges isDemo={isDemo} tipHeight={tipHeight} lastBlockTime={lastBlockTime} />}
+      badges={
+        <DataBadges
+          isDemo={isDemo}
+          tipHeight={tipHeight}
+          lastBlockTime={lastBlockTime}
+          updatedPrefix="L1 updated"
+        />
+      }
       nav={
         <ChainNav
           chains={stats.map((r) => r.chain)}
@@ -95,6 +103,7 @@ export default async function ZsidePage({
         </section>
       ) : (
         <>
+          {zside && !isDemo ? <ZsideUpdated checkedAt={zside.checkedAt} /> : null}
           <WindowSelector selected={selectedWindow} shownDays={windowDays} />
           <ZsidePool pool={zside} />
           {zside ? (

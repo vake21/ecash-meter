@@ -597,6 +597,24 @@ systemctl start ecashmeter-index.service   # reconciles against the uploaded tip
 systemctl enable --now ecashmeter-index.timer
 ```
 
+### zSide data through a tunnel
+
+`npm run index:zside` needs a zSide node, whose L1 enforcer refuses to run
+against a **pruned** eCash node. If the server's node is pruned, run the zSide
+node on another machine and index over SSH. `/zside` shows when the data was
+last updated, so that machine need not be always on.
+
+⚠ **Never forward the zSide node's own port.** Its RPC has no password and
+includes wallet commands. `deploy/zside-tunnel/proxy.mjs` passes only the
+indexer's read-only calls; `sync.sh` starts it, opens the tunnel, runs one pass
+of `ecashmeter-zside.service` on the server, and closes both.
+
+1. Server: install `deploy/systemd/ecashmeter-zside.service`, then
+   `systemctl daemon-reload`. It needs no timer.
+2. Other machine: copy `proxy.mjs` and `sync.sh` into one directory with a
+   `config.env` that sets `ZSIDE_SSH_TARGET` and `ZSIDE_SSH_KEY`, and run
+   `sync.sh` on a schedule (cron, launchd). Results go to `sync.log`.
+
 ### Backups
 
 **The store is not disposable on this server.** The node is pruned, so once the
