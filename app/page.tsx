@@ -504,7 +504,7 @@ function PendingProposals({
                   aria-label={`${formatPct(progress, 0)} of the votes needed`}
                 >
                   <span
-                    className="block h-full rounded-full bg-brand"
+                    className="block h-full rounded-full bg-white"
                     style={{ width: `${Math.max(progress * 100, 2)}%` }}
                   />
                 </div>
