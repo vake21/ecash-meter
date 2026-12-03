@@ -1,7 +1,7 @@
 import type { ZsidePoolView } from "@/lib/types";
 import { KNOWN_DRIVECHAINS } from "@/lib/config";
 import DailyBars from "@/components/DailyBars";
-import { axisCoinFormatter, formatCoins, formatInt, formatPct } from "@/lib/format";
+import { axisCoinFormatter, formatCoins, formatPct } from "@/lib/format";
 
 // zSide is the one drivechain with a shielded pool, so its privacy split gets a
 // panel of its own: the headline figures, a split bar, and the shielded pool
@@ -14,16 +14,9 @@ export const NEUTRAL = "#737373";
 export default function ZsidePool({ pool }: { pool: ZsidePoolView | null }) {
   return (
     <section className="panel rounded-2xl px-5 pb-6 pt-6 sm:px-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-base font-semibold tracking-tight text-neutral-100">
-          Shielded vs. transparent
-        </h3>
-        {pool ? (
-          <p className="text-xs tabular-nums text-neutral-500">
-            as of zSide block #{formatInt(pool.sidechainHeight)}
-          </p>
-        ) : null}
-      </div>
+      <h3 className="text-base font-semibold tracking-tight text-neutral-100">
+        Shielded vs. transparent
+      </h3>
       {pool === null ? (
         <p className="pt-3 text-sm text-neutral-400">
           zSide blocks are indexed, but its totals haven&apos;t been read yet.

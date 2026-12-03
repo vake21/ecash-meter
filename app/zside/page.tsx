@@ -103,7 +103,9 @@ export default async function ZsidePage({
         </section>
       ) : (
         <>
-          {zside && !isDemo ? <ZsideUpdated checkedAt={zside.checkedAt} /> : null}
+          {zside && !isDemo ? (
+            <ZsideUpdated checkedAt={zside.checkedAt} height={zside.sidechainHeight} />
+          ) : null}
           <WindowSelector selected={selectedWindow} shownDays={windowDays} />
           <ZsidePool pool={zside} />
           {zside ? (
