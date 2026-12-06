@@ -19,11 +19,16 @@ export const CHAIN_PAGES: Record<number, string> = {
 
 /**
  * Logo files in public/logos/, by slot, each taken from the project's own
- * website or GitHub (sources in public/logos/SOURCES.md).
+ * website or GitHub (sources in public/logos/SOURCES.md). The *-placeholder
+ * files stand in, until those projects publish a logo of their own.
  */
 export const CHAIN_LOGOS: Record<number, string> = {
+  8: "solana-placeholder.png",
   9: "thunder.png",
+  24: "elementsplus-placeholder.png",
   46: "flush.png",
+  47: "shuttle-placeholder.png",
+  88: "sidepot-placeholder.png",
   98: "zside.png",
   130: "freebank.png",
 };

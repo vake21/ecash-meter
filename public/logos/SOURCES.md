@@ -11,16 +11,22 @@ navigation row; each remains its project's property.
 | 98 | zSide | zside.png | https://raw.githubusercontent.com/LayerTwo-Labs/bitwindow/master/zside/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png (LayerTwo Labs, github.com/LayerTwo-Labs/bitwindow) |
 | 130 | FreeBank | freebank.png | https://raw.githubusercontent.com/mbdrivechains/freebank-app/main/src-tauri/icons/src/freebank-1024.png (github.com/mbdrivechains/freebank-app) |
 
-No logo of their own was found (checked 2026-12-02), so these show their
-initial instead:
+## Placeholders
 
-- **Solana** (slot 8): github.com/octobocto/sol-drivechain has no images.
-- **Elements+** (slot 24): github.com/freewillydev/Elements-plus-node has only
-  the stock Bitcoin/Elements pixmaps.
-- **Shuttle** (slot 47): no repository or website found.
-- **Sidepot** (slot 88): https://szats.world/sidepot is a spec page with no
-  logo (the site's favicon belongs to szats.world, not Sidepot).
-- **Tally** (slot 131): github.com/mbdrivechains/tally is spec only.
+No logo of their own was found (checked 2026-12-02) for these, so the site shows a
+placeholder drawn for ECX Signer (github.com/vake21/ecx-signer-lvgl-screens,
+scripts/draw_placeholder_logos.py). They are not the projects' marks; replace each
+with the project's own logo once it publishes one.
+
+| Slot | Chain | File | Drawn as |
+|---|---|---|---|
+| 8 | Solana | solana-placeholder.png | A sun ("sol"): the sidechain runs a Solana execution layer |
+| 24 | Elements+ | elementsplus-placeholder.png | A periodic-table tile "E+", atomic number 24 (its slot): it runs Elements |
+| 47 | Shuttle | shuttle-placeholder.png | A shuttle lifting off, from the name (no repository or website found) |
+| 88 | Sidepot | sidepot-placeholder.png | Two poker chips, a pot and a side pot, from the name (https://szats.world/sidepot is a spec page with no logo) |
+
+**Tally** (slot 131): github.com/mbdrivechains/tally is spec only, so it shows its
+initial instead.
 
 To add one: put a square PNG (96×96 is plenty) here, add it to
 `CHAIN_LOGOS` in components/ChainNav.tsx, and list its source above.
