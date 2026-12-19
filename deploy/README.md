@@ -310,13 +310,16 @@ chain. eCash ships its own `bitcoind`, based on Bitcoin Core 32.1.
 per-file sha256 — read it rather than scraping the directory listing, and
 re-check the pinned values below against it, since `mainnet` advances.
 
+⚠ **1.4.0 is the minimum from block 987,840**, where ECX changes its difficulty
+rule (ASERT) and coinbase maturity. Older nodes stop following the chain there.
+
 ```bash
 cd /tmp
-V=1.2.0-core32.1
+V=1.4.0-core32.1
 curl -O https://releases.ecash.com/L1-ecash-bitcoin/mainnet/$V/L1-ecash-bitcoin-$V-x86_64-unknown-linux-gnu.zip
 
 # Verify before extracting. Checksum from releases.ecash.com/index.json.
-echo "e5be8f86a72bf29b4f423e8a5917281eaf5004d6841e4c45ef511358952568b4  L1-ecash-bitcoin-$V-x86_64-unknown-linux-gnu.zip" | sha256sum -c -
+echo "ebda18cfc098551146929d5f79a1a9f7f5591553032be49590fcbee4c4c72ffb  L1-ecash-bitcoin-$V-x86_64-unknown-linux-gnu.zip" | sha256sum -c -
 # must print: OK
 
 unzip -q L1-ecash-bitcoin-$V-x86_64-unknown-linux-gnu.zip   # or: python3 -m zipfile -e <zip> .
@@ -324,7 +327,7 @@ unzip -q L1-ecash-bitcoin-$V-x86_64-unknown-linux-gnu.zip   # or: python3 -m zip
 # `bitcoind`, and on a box that already has a Bitcoin Core `bitcoind` it would
 # silently overwrite it.
 install -D -m 0755 -t /opt/ecash/bin L1-ecash-bitcoin-$V-*/bitcoind L1-ecash-bitcoin-$V-*/bitcoin-cli
-/opt/ecash/bin/bitcoind --version | head -1   # expect: eCash daemon version ecash-v1.2.0-core32.1
+/opt/ecash/bin/bitcoind --version | head -1   # expect: eCash daemon version ecash-v1.4.0-core32.1
 ```
 
 If that version line says "Bitcoin Core" rather than "eCash", you have the wrong
