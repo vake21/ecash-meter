@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { WINDOW_OPTIONS, type WindowDays } from "@/lib/config";
 import { hasLogo, hasWallpaper, LOGO_FILE, WALLPAPER_FILE } from "@/lib/branding";
-import { credit, learnLinks } from "@/lib/site-links";
+import { credits, learnLinks } from "@/lib/site-links";
 import HeaderMotif from "@/components/HeaderMotif";
 import { computeFreshness } from "@/lib/freshness";
 import { formatInt } from "@/lib/format";
@@ -171,7 +171,7 @@ export function PageShell({
   );
 }
 
-/** Footer: further-reading links, a status line, and the optional credit. */
+/** Footer: further-reading links, a status line, and the optional credits. */
 export function SiteFooter({ note }: { note: string }) {
   return (
     <footer className="mt-12 border-t border-white/[0.07] pt-7">
@@ -203,28 +203,33 @@ export function SiteFooter({ note }: { note: string }) {
           ) : null}
           <p className="text-center text-xs text-neutral-600">{note}</p>
 
-          {/* Optional "project of X" credit, also from site.local.json. */}
-          {credit ? (
-            <a
-              href={credit.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-8 flex items-center justify-center gap-3 text-sm text-neutral-400 transition-colors hover:text-neutral-200"
-            >
-              {credit.hasLogo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`/${credit.logo}`}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-9 w-9 rounded-[7px] ring-1 ring-white/10"
-                />
-              ) : null}
-              {credit.label}
-              <span aria-hidden="true" className="text-brand">
-                ↗
-              </span>
-            </a>
+          {/* Optional credit links, also from site.local.json. */}
+          {credits.length > 0 ? (
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+              {credits.map((c) => (
+                <a
+                  key={c.href}
+                  href={c.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 text-sm text-neutral-400 transition-colors hover:text-neutral-200"
+                >
+                  {c.hasLogo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/${c.logo}`}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-9 w-9 rounded-[7px] ring-1 ring-white/10"
+                    />
+                  ) : null}
+                  {c.label}
+                  <span aria-hidden="true" className="text-brand">
+                    ↗
+                  </span>
+                </a>
+              ))}
+            </div>
           ) : null}
     </footer>
   );

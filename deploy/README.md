@@ -87,7 +87,7 @@ in `site.local.json` (gitignored — copy `site.local.example.json`):
 }
 ```
 
-Both keys are optional; omit either and that part of the footer does not render.
+`credit` can also be a list, to show several links side by side. Both keys are optional; omit either and that part of the footer does not render.
 `logo` is a bare filename inside `public/`. Only `http`/`https` hrefs are
 accepted, and a malformed file is logged and ignored rather than taking the site
 down. Read once at startup, so restart after editing.

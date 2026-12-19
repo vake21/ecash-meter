@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Deployment-specific presentation: the footer's further-reading links and the
-// "project of X" credit. Deliberately NOT in the repository — this ships as code
+// credit links. Deliberately NOT in the repository — this ships as code
 // only, so a fork renders a clean tracker with no external links and no credit
 // pointing at somebody else's site.
 //
@@ -23,7 +23,8 @@ export interface SiteCredit {
 
 interface SiteLocal {
   learnLinks?: LearnLink[];
-  credit?: SiteCredit;
+  /** One credit, or a list of them shown side by side. */
+  credit?: SiteCredit | SiteCredit[];
   /**
    * Base URL of an ECX block explorer (mempool.space-style paths). When set,
    * the activity feed links blocks to `<explorer>/block/<hash>` and
@@ -67,17 +68,18 @@ export const learnLinks: LearnLink[] = (cfg.learnLinks ?? []).flatMap((l) => {
   return href && typeof l?.label === "string" ? [{ label: l.label, href }] : [];
 });
 
-export const credit: (SiteCredit & { hasLogo: boolean }) | null = (() => {
-  const c = cfg.credit;
+export const credits: (SiteCredit & { hasLogo: boolean })[] = [
+  cfg.credit ?? [],
+].flat().flatMap((c) => {
   const href = safeHref(c?.href);
-  if (!c || !href || typeof c.label !== "string") return null;
+  if (!href || typeof c?.label !== "string") return [];
   const hasLogo =
     typeof c.logo === "string" &&
     c.logo.length > 0 &&
     !c.logo.includes("/") && // keep it to a bare filename inside public/
     existsSync(join(process.cwd(), "public", c.logo));
-  return { ...c, href, hasLogo };
-})();
+  return [{ ...c, href, hasLogo }];
+});
 
 /** Explorer base URL for activity-feed links (no trailing slash), or null. */
 export const explorerUrl: string | null = (() => {
