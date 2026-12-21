@@ -1,0 +1,34 @@
+[Unit]
+Description=zSide (thunder-orchard) node: public peer on UDP 4098, eCash data from the public enforcer
+Documentation=https://github.com/iwakura-rein/thunder-orchard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=zside
+Group=zside
+# The seed phrase is a throwaway: this node has no coins and must never receive any; zSide refuses to process blocks without one.
+# Public enforcer: no local ECX enforcer here (the VPS ECX node is pruned).
+ExecStart=/opt/zside/bin/thunder-orchard --headless --network mainnet \
+  --datadir /var/lib/zside/data --wallet-dir /var/lib/zside/wallet \
+  --mnemonic-seed-phrase-path /var/lib/zside/seed-phrase.txt \
+  --mainchain-grpc-url https://seed.ecash.eu.com/enforcer \
+  --net-addr 0.0.0.0:4098 --rpc-addr 127.0.0.1:6098 --private-rpc-addr 127.0.0.1:6099 \
+  --log-level info
+Restart=always
+RestartSec=30
+MemoryMax=2G
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/zside
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

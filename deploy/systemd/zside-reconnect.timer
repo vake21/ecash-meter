@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the zSide node seed peers every 10 minutes
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target

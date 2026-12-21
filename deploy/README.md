@@ -600,7 +600,41 @@ systemctl start ecashmeter-index.service   # reconciles against the uploaded tip
 systemctl enable --now ecashmeter-index.timer
 ```
 
-### zSide data through a tunnel
+### zSide node on the server (public enforcer)
+
+The server runs its own zSide node (`deploy/systemd/zside-node.service`): it keeps
+`/zside` current without any other machine, and is a public zSide peer on
+**UDP 4098** that new zSide nodes can sync from. Its eCash view comes from the
+public enforcer `https://seed.ecash.eu.com/enforcer`, because an enforcer of
+our own refuses to run against the pruned eCash node. Only `/zside` depends on it.
+
+1. Download the Linux release from github.com/iwakura-rein/thunder-orchard/releases,
+   check its sha256 against the release page, and install it as
+   `/opt/zside/bin-<version>/thunder-orchard` with `/opt/zside/bin` a symlink to
+   that folder. Add a system user: `useradd --system --home-dir /var/lib/zside
+   --create-home --shell /usr/sbin/nologin zside`.
+2. zSide will not process blocks without a wallet seed. Write a fresh, random
+   12-word BIP39 phrase to `/var/lib/zside/seed-phrase.txt` (owner `zside`, mode
+   0400). It is a throwaway: this node must never receive coins.
+3. `ufw allow 4098/udp`, install `zside-node.service`, `ecashmeter-zside.timer`
+   and `zside-reconnect.{service,timer}` (with `deploy/zside-node/reconnect-seeds.sh`
+   at `/opt/zside/`), then `systemctl enable --now zside-node ecashmeter-zside.timer
+   zside-reconnect.timer`.
+
+Its RPC listens on 127.0.0.1:6098 (public methods) and 127.0.0.1:6099 (private);
+never open either. zSide 0.19.3 does not retry a seed peer that refused it (e.g.
+"already connected" right after a restart), so `zside-reconnect.timer` reconnects
+the built-in seed peers every 10 minutes. No `MemoryHigh`: most of the node's
+memory is its memory-mapped database, and a soft limit makes it thrash.
+
+**Upgrades:** stop the service, install the new version next to the old one,
+move the symlink, start it, and check that `getblockcount` matches another node.
+Some releases need the chain data wiped (`/var/lib/zside/data`; it resyncs in a
+few minutes).
+
+### zSide data through a tunnel (alternative)
+
+Not used since 2026-12-21, when the server got its own zSide node.
 
 `npm run index:zside` needs a zSide node, whose L1 enforcer refuses to run
 against a **pruned** eCash node. If the server's node is pruned, run the zSide
@@ -612,8 +646,8 @@ includes wallet commands. `deploy/zside-tunnel/proxy.mjs` passes only the
 indexer's read-only calls; `sync.sh` starts it, opens the tunnel, runs one pass
 of `ecashmeter-zside.service` on the server, and closes both.
 
-1. Server: install `deploy/systemd/ecashmeter-zside.service`, then
-   `systemctl daemon-reload`. It needs no timer.
+1. Server: install `deploy/systemd/ecashmeter-zside.service` (not its timer),
+   then `systemctl daemon-reload`.
 2. Other machine: copy `proxy.mjs` and `sync.sh` into one directory with a
    `config.env` that sets `ZSIDE_SSH_TARGET` and `ZSIDE_SSH_KEY`, and run
    `sync.sh` on a schedule (cron, launchd). Results go to `sync.log`.

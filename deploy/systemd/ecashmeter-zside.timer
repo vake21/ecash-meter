@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the eCash Meter zSide indexer every 5 minutes
+
+[Timer]
+OnBootSec=3min
+OnActiveSec=1min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
