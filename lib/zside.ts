@@ -30,10 +30,19 @@ export const ZSIDE_PARSER_VERSION = 2;
  */
 export const MELT_CAST_FEE_SATS = 1_000;
 
+/**
+ * A withdrawal's payout and the L1 fee it pays, in sats. The node writes these
+ * as `value` and `main_fee`; its API schema calls them `value_sats` and
+ * `main_fee_sats`, so both are read.
+ */
+export type ZsideWithdrawalContent =
+  | { value: number; main_fee: number; main_address?: string }
+  | { value_sats: number; main_fee_sats: number; main_address?: string };
+
 /** Output content: `{Value: sats}` or `{Withdrawal: {...}}`. */
 export type ZsideOutputContent =
   | { Value: number }
-  | { Withdrawal: { value_sats: number; main_fee_sats: number } };
+  | { Withdrawal: ZsideWithdrawalContent };
 
 /** The parts of a `get_block(hash, true)` response we read. */
 export interface ZsideVerboseBlock {
@@ -81,8 +90,8 @@ export function outputValue(content: ZsideOutputContent | undefined): number {
   if (c && "Value" in c) {
     v = c.Value as number;
   } else if (c && "Withdrawal" in c) {
-    const w = c.Withdrawal as { value_sats: number; main_fee_sats: number };
-    v = w.value_sats + w.main_fee_sats;
+    const w = c.Withdrawal as ZsideWithdrawalContent;
+    v = "value" in w ? w.value + w.main_fee : w.value_sats + w.main_fee_sats;
   } else {
     throw new Error(`zSide output with unknown content: ${JSON.stringify(c)}`);
   }
@@ -314,17 +323,31 @@ export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
   };
 }
 
-/** The node's `pending_withdrawal_bundle` (null when none). */
+/**
+ * The node's `pending_withdrawal_bundle`: a bundle zSide has put together that
+ * is not on L1 yet. Null when none — which includes the whole time a bundle is
+ * being voted on, since the node stops calling it pending once L1 has it.
+ */
 export interface ZsidePendingBundle {
   spend_utxos: [unknown, { content: ZsideOutputContent }][];
 }
 
 /** Withdrawals in progress on zSide's side of the peg. */
 export interface ZsideWithdrawals {
-  /** The bundle currently being voted on by L1 miners, if any. */
+  /** A bundle put together on zSide but not proposed on L1 yet, if any. */
   pendingBundle: { count: number; sats: number } | null;
+  /**
+   * What is inside each bundle L1 miners are voting on, by M6id (byte-reversed,
+   * as shown on the main page). Absent in state saved before this was recorded.
+   */
+  votingBundles?: { m6id: string; count: number; sats: number }[];
   /** zSide height of the most recent bundle that failed, if any. */
   lastFailedHeight: number | null;
+}
+
+/** The parts of a `get_withdrawal_bundle(m6id)` response we read (null if unknown). */
+export interface ZsideBundleLookup {
+  info: { Known?: ZsidePendingBundle } | string;
 }
 
 export function summarizeBundle(bundle: ZsidePendingBundle | null): ZsideWithdrawals["pendingBundle"] {

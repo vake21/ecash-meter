@@ -216,6 +216,8 @@ function recentBlockSeconds(
 export function loadZside(
   dates: string[],
   stats: DrivechainStats[] = [],
+  /** Bundles being voted on, from the L1 side; null when unknown. */
+  voting: PendingWithdrawalView[] | null = null,
 ): ZsidePoolView | null | undefined {
   const blocks = all<{
     height: number;
@@ -279,6 +281,7 @@ export function loadZside(
     avgBlockSeconds,
     holdings: state<ZsideHoldings>("holdings"),
     withdrawals: state<ZsideWithdrawals>("withdrawals"),
+    voting: voting?.filter((b) => b.slot === ZSIDE_SLOT) ?? null,
     l1: stats.find((s) => s.chain.slot === ZSIDE_SLOT) ?? null,
   };
 }
@@ -494,7 +497,7 @@ export async function getStoredDashboardData(
         })
       : null,
     totalTreasurySats,
-    zside: loadZside(dates, stats),
+    zside: loadZside(dates, stats, loadPendingWithdrawals(tipHeight, activated)),
     note:
       grandTotalBmmCommitments > 0 && grandTotalFeesSats === 0
         ? "No BMM bid in this window paid a fee, so the headline is commitment activity."

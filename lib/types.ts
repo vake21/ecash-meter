@@ -169,6 +169,8 @@ export interface ZsidePoolView {
   holdings: ZsideHoldings | null;
   /** Withdrawals in progress on zSide; null before the indexer records it. */
   withdrawals: ZsideWithdrawals | null;
+  /** zSide's bundles L1 miners are voting on, from the L1 side; null when unknown. */
+  voting: PendingWithdrawalView[] | null;
   /** zSide's L1 figures (BMM, fees to L1, treasury) from the main dashboard; null if not activated. */
   l1: DrivechainStats | null;
 }

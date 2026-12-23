@@ -8,7 +8,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { runZsideIndexer, type ZsideIndexerDeps } from "../lib/zside-indexer";
 import { mapPool } from "../lib/rpc";
-import { closeDb, all, get, run, ensureSchema } from "../lib/db";
+import { closeDb, all, get, run, ensureSchema, setMeta } from "../lib/db";
 import type { ZsideUtxo, ZsideVerboseBlock } from "../lib/zside";
 
 /**
@@ -20,6 +20,7 @@ class FakeZside {
   utxos: ZsideUtxo[] = [{ output: { content: { Value: 1_000 } } }];
   wealth = 1_000;
   pendingBundle: unknown = null;
+  bundles = new Map<string, unknown>();
   private segments: { from: number; tag: string }[] = [{ from: 0, tag: "a" }];
   constructor(public tip: number) {}
 
@@ -55,6 +56,8 @@ class FakeZside {
         return this.wealth as T;
       case "pending_withdrawal_bundle":
         return this.pendingBundle as T;
+      case "get_withdrawal_bundle":
+        return (this.bundles.get(params[0] as string) ?? null) as T;
       case "latest_failed_withdrawal_bundle_height":
         return null as T;
       default:
@@ -216,7 +219,7 @@ test("stores per-transaction rows and chain-wide summaries", async () => {
   ];
   node.wealth = 2_024;
   node.pendingBundle = {
-    spend_utxos: [[{}, { content: { Withdrawal: { value_sats: 500, main_fee_sats: 20 } } }]],
+    spend_utxos: [[{}, { content: { Withdrawal: { value: 500, main_fee: 20 } } }]],
   };
   await runZsideIndexer(deps(node));
   const txs = all<{ height: number; balance_sats: number | null }>(
@@ -229,6 +232,69 @@ test("stores per-transaction rows and chain-wide summaries", async () => {
   assert.equal(state("holdings").addresses, 2);
   assert.deepEqual(state("withdrawals"), {
     pendingBundle: { count: 1, sats: 520 },
+    votingBundles: [],
     lastFailedHeight: null,
   });
+});
+
+test("a withdrawal waiting for a bundle doesn't stop the run", async () => {
+  const node = new FakeZside(1);
+  // As the node really writes it.
+  node.utxos = [
+    { output: { content: { Withdrawal: { value: 10_000_000, main_fee: 10_000, main_address: "bc1q" } } } },
+  ];
+  node.wealth = 10_010_000;
+  const r = await runZsideIndexer(deps(node));
+  assert.equal(r.status, "ok");
+  assert.equal(r.transparentSats, 10_010_000);
+});
+
+test("a bundle being voted on is looked up by id, and shown with its votes", async () => {
+  const { loadActivation, loadZside, loadPendingWithdrawals } = await import("../lib/store");
+  ensureSchema();
+  // Voted in from the fork block on, as an empty slot needs (1,816 acks).
+  const FORK = 973_728;
+  const addBlock = (h: number) =>
+    run("INSERT INTO blocks (height, hash, time) VALUES (?, ?, 1700000000)", h, `h${h}`);
+  addBlock(FORK);
+  run(
+    "INSERT INTO sidechain_proposals (height, vout, slot, description_hex, hash) VALUES (?, 0, 98, '00', ?)",
+    FORK,
+    "aa".repeat(32),
+  );
+  for (let h = FORK + 1; h <= FORK + 1_816; h++) {
+    addBlock(h);
+    run("INSERT INTO sidechain_acks (height, slot, hash) VALUES (?, 98, ?)", h, "aa".repeat(32));
+  }
+  const { activated } = loadActivation(FORK + 1_816, FORK);
+  assert.deepEqual(activated.map((a) => a.slot), [98]);
+  // The node no longer calls it pending; L1 has the proposal. L1 stores the id
+  // in internal order; the node and the main page use the reverse.
+  const internal = "1d".repeat(31) + "e1";
+  const shown = "e1" + "1d".repeat(31);
+  addBlock(987_887);
+  addBlock(987_890);
+  setMeta("bundles_from", "973728");
+  run("INSERT INTO bundle_proposals (height, vout, slot, m6id) VALUES (987887, 1, 98, ?)", internal);
+  const node = new FakeZside(2);
+  node.bundles.set(shown, {
+    info: {
+      Known: {
+        spend_utxos: [
+          [{}, { content: { Withdrawal: { value: 10_000_000, main_fee: 10_000, main_address: "bc1q" } } }],
+        ],
+      },
+    },
+    status: "Submitted",
+  });
+  await runZsideIndexer(deps(node));
+  const voting = loadPendingWithdrawals(987_890, activated);
+  const view = loadZside(["2023-11-14"], [], voting)!;
+  assert.deepEqual(view.withdrawals!.votingBundles, [{ m6id: shown, count: 1, sats: 10_010_000 }]);
+  assert.deepEqual(view.voting!.map((b) => [b.m6id, b.votes]), [[shown, 1]]);
+
+  // A node that doesn't know it: the run carries on, without the contents.
+  node.bundles.clear();
+  assert.equal((await runZsideIndexer(deps(node))).status, "ok");
+  assert.deepEqual(loadZside(["2023-11-14"], [], voting)!.withdrawals!.votingBundles, []);
 });

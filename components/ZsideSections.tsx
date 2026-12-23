@@ -7,7 +7,7 @@
 // melt/cast pieces); a neutral marks the rest, so green consistently means
 // "private" across the page.
 
-import type { ZsidePoolView } from "@/lib/types";
+import type { PendingWithdrawalView, ZsidePoolView } from "@/lib/types";
 import type { ZsideHoldings, ZsideWithdrawals } from "@/lib/zside";
 import DailyBars, { type BarSeries } from "@/components/DailyBars";
 import FeeChart from "@/components/FeeChart";
@@ -262,32 +262,56 @@ export function TransparentCoins({
 
 // ── Withdrawals ─────────────────────────────────────────────────────────────
 
+const withdrawalCount = (n: number) => `${formatInt(n)} withdrawal${n === 1 ? "" : "s"}`;
+
 export function Withdrawals({
   withdrawals,
   holdings,
+  voting,
 }: {
   withdrawals: ZsideWithdrawals | null;
   holdings: ZsideHoldings | null;
+  /** Bundles being voted on, from the L1 side; null when unknown. */
+  voting: PendingWithdrawalView[] | null;
 }) {
   if (!withdrawals) return null;
   const queued = holdings?.queuedWithdrawals;
   const bundle = withdrawals.pendingBundle;
+  // Votes come from L1 and contents from zSide, read a few minutes apart: a
+  // bundle just proposed can have votes before its contents are known.
+  const contents = new Map((withdrawals.votingBundles ?? []).map((b) => [b.m6id, b]));
   return (
     <Panel
       title="Withdrawals in progress"
-      note="zSide's side of the peg-out: withdrawals waiting for a bundle, and the bundle L1 miners are voting on."
+      note="zSide's side of the peg-out: withdrawals waiting for a bundle, then waiting to be proposed on eCash, then voted on by L1 miners."
     >
-      <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Figure
           label="Waiting for a bundle"
           value={queued && queued.count > 0 ? formatCoins(queued.sats, 4) : "None"}
-          sub={queued && queued.count > 0 ? `${formatInt(queued.count)} withdrawal${queued.count === 1 ? "" : "s"}` : undefined}
+          sub={queued && queued.count > 0 ? withdrawalCount(queued.count) : undefined}
         />
         <Figure
-          label="In the current bundle"
+          label="Bundle not on eCash yet"
           value={bundle ? formatCoins(bundle.sats, 4) : "None"}
-          sub={bundle ? `${formatInt(bundle.count)} withdrawal${bundle.count === 1 ? "" : "s"}` : undefined}
+          sub={bundle ? withdrawalCount(bundle.count) : undefined}
         />
+        {voting == null || voting.length === 0 ? (
+          <Figure label="Being voted on" value={voting == null ? "Unknown" : "None"} />
+        ) : (
+          voting.map((b) => {
+            const inside = contents.get(b.m6id);
+            const votes = `${formatInt(b.votes)} of ${formatInt(b.votesNeeded)} votes`;
+            return (
+              <Figure
+                key={b.m6id}
+                label="Being voted on"
+                value={inside ? formatCoins(inside.sats, 4) : "Amount not read yet"}
+                sub={inside ? `${withdrawalCount(inside.count)} · ${votes}` : votes}
+              />
+            );
+          })
+        )}
         <Figure
           label="Last failed bundle"
           value={withdrawals.lastFailedHeight != null ? `zSide #${formatInt(withdrawals.lastFailedHeight)}` : "None"}

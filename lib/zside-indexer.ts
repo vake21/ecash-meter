@@ -7,16 +7,19 @@
 
 import {
   ZSIDE_PARSER_VERSION,
+  ZSIDE_SLOT,
   parseZsideBlock,
   sumTransparent,
   summarizeBundle,
   summarizeUtxos,
+  type ZsideBundleLookup,
   type ZsidePendingBundle,
   type ZsideUtxo,
   type ZsideWithdrawals,
   type ZsideVerboseBlock,
 } from "./zside";
 import { all, ensureSchema, get, run, tx, getMeta, setMeta } from "./db";
+import { loadActivation, loadPendingWithdrawals } from "./store";
 
 type Rpc = <T = unknown>(method: string, params?: unknown[]) => Promise<T>;
 type MapPool = <T, R>(
@@ -56,6 +59,18 @@ export interface ZsideIndexerResult {
 }
 
 const META_VERSION = "zside_parser_version";
+
+/** M6ids (as shown) of zSide's bundles being voted on, from the stored L1 data. */
+function openBundleIds(): string[] {
+  const l1 = get<{ tip: number | null; floor: number | null }>(
+    "SELECT MAX(height) AS tip, MIN(height) AS floor FROM blocks",
+  );
+  if (l1?.tip == null || l1.floor == null) return [];
+  const { activated } = loadActivation(l1.tip, l1.floor);
+  return (loadPendingWithdrawals(l1.tip, activated) ?? [])
+    .filter((b) => b.slot === ZSIDE_SLOT)
+    .map((b) => b.m6id);
+}
 
 function storedTip(): number | null {
   return get<{ tip: number | null }>("SELECT MAX(height) AS tip FROM zside_blocks")?.tip ?? null;
@@ -195,10 +210,23 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
 
   // Chain-wide summaries that aren't per block: where transparent coins came
   // from and how they're spread, and withdrawals in progress.
+  const votingBundles: NonNullable<ZsideWithdrawals["votingBundles"]> = [];
+  for (const m6id of openBundleIds()) {
+    try {
+      const found = await zside<ZsideBundleLookup | null>("get_withdrawal_bundle", [m6id]);
+      const known = typeof found?.info === "object" ? found.info.Known : undefined;
+      const contents = known && summarizeBundle(known);
+      if (contents) votingBundles.push({ m6id, ...contents });
+    } catch (err) {
+      // The page still shows the bundle and its votes, without what is inside.
+      log(`[zside] can't look up bundle ${m6id.slice(0, 8)}: ${(err as Error).message}`);
+    }
+  }
   const withdrawals: ZsideWithdrawals = {
     pendingBundle: summarizeBundle(
       await zside<ZsidePendingBundle | null>("pending_withdrawal_bundle"),
     ),
+    votingBundles,
     lastFailedHeight: await zside<number | null>("latest_failed_withdrawal_bundle_height"),
   };
   const stamp = now();

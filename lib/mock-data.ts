@@ -161,7 +161,25 @@ function demoZside(
       top10Sats: 4_300_000_000,
       queuedWithdrawals: { count: 2, sats: 150_000_000 },
     },
-    withdrawals: { pendingBundle: { count: 3, sats: 410_000_000 }, lastFailedHeight: null },
+    withdrawals: {
+      pendingBundle: null,
+      votingBundles: [{ m6id: "de".repeat(32), count: 3, sats: 410_000_000 }],
+      lastFailedHeight: null,
+    },
+    voting: [
+      {
+        slot: 98,
+        name: "zSide",
+        description: "",
+        color: l1?.chain.color ?? "",
+        m6id: "de".repeat(32),
+        proposalHeight: 1_000_000,
+        votes: 1_240,
+        votesNeeded: 6_049,
+        age: 1_300,
+        blocksLeft: 10_796,
+      },
+    ],
     l1,
   };
 }
