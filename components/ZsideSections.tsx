@@ -1,19 +1,13 @@
 // The /zside page's sections beyond the shielded/transparent split: shielding
-// activity, chain activity, transparent coins, withdrawals, and zSide's figures
-// on eCash L1. Server-rendered; every figure covers the chosen window unless it
-// says otherwise.
-//
-// Colour: zSide's series colour marks the private side of anything (shielded,
-// melt/cast pieces); a neutral marks the rest, so green consistently means
-// "private" across the page.
+// activity, chain activity, withdrawals, and zSide's figures on eCash L1.
+// Server-rendered; every figure covers the chosen window unless it says
+// otherwise.
 
 import type { PendingWithdrawalView, ZsidePoolView } from "@/lib/types";
 import type { ZsideWithdrawals } from "@/lib/zside";
-import DailyBars from "@/components/DailyBars";
 import FeeChart from "@/components/FeeChart";
-import { Figure, NEUTRAL, ZSIDE_COLOR } from "@/components/ZsidePool";
+import { Figure } from "@/components/ZsidePool";
 import {
-  axisCoinFormatter,
   feeFormatter,
   formatCoins,
   formatInt,
@@ -55,8 +49,6 @@ function formatSpacing(seconds: number): string {
     ? `≈ ${Math.max(1, Math.round(seconds / 60))} min`
     : `≈ ${(seconds / 3600).toFixed(1)} h`;
 }
-
-const countAxis = (v: number) => formatInt(Math.round(v));
 
 // ── Shielding activity ──────────────────────────────────────────────────────
 
@@ -118,19 +110,17 @@ export function ShieldingActivity({ pool }: { pool: ZsidePoolView }) {
 
 export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
   const { days } = pool;
-  const dates = days.map((d) => d.date);
   const txs = sum(days.map((d) => d.txs));
   const shieldedTxs = sum(days.map((d) => d.shieldedTxs));
   const actions = sum(days.map((d) => d.actions));
   const blocks = sum(days.map((d) => d.blocks));
   const fees = sum(days.map((d) => d.feesSats));
-  const maxFees = Math.max(0, ...days.map((d) => d.feesSats));
   const formatFee = feeFormatter(Math.max(fees, 1), (s) => formatCoins(s, 4));
-  const formatAxisFee = feeFormatter(maxFees, axisCoinFormatter(maxFees / 4), (s) =>
-    formatInt(Math.round(s)),
-  );
   return (
-    <Panel title="Chain activity" note="Transactions, Orchard actions, blocks and fees on zSide itself.">
+    <Panel
+      title="Chain activity"
+      note={`Transactions, Orchard actions, blocks and fees on zSide itself, over the last ${days.length === 1 ? "day" : `${days.length} days`}.`}
+    >
       <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Figure
           label="Transactions"
@@ -145,55 +135,6 @@ export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
         />
         <Figure label="Fees claimed" value={fees > 0 ? formatFee(fees) : "—"} />
       </dl>
-      <div className="mt-6 grid gap-8 lg:grid-cols-2">
-        <ChartCard title="Transactions">
-          <DailyBars
-            dates={dates}
-            up={[
-              { key: "shielded", label: "Shielded", color: ZSIDE_COLOR, values: days.map((d) => d.shieldedTxs) },
-              { key: "transparent", label: "Transparent only", color: NEUTRAL, values: days.map((d) => d.txs - d.shieldedTxs) },
-            ]}
-            format={(v) => `${formatInt(v)} transaction${v === 1 ? "" : "s"}`}
-            axisFormat={countAxis}
-            aria="zSide transactions per day, shielded and transparent-only"
-            caption="Transactions per day (block rewards excluded)"
-            emptyText="No transactions in this window."
-          />
-        </ChartCard>
-        <ChartCard title="Orchard actions">
-          <DailyBars
-            dates={dates}
-            up={[{ key: "actions", label: "Actions", color: ZSIDE_COLOR, values: days.map((d) => d.actions) }]}
-            format={(v) => `${formatInt(v)} action${v === 1 ? "" : "s"}`}
-            axisFormat={countAxis}
-            aria="Orchard actions per day on zSide"
-            caption="Orchard actions per day — each spends and creates one shielded note"
-            emptyText="No shielded transactions in this window."
-          />
-        </ChartCard>
-        <ChartCard title="Blocks">
-          <DailyBars
-            dates={dates}
-            up={[{ key: "blocks", label: "Blocks", color: ZSIDE_COLOR, values: days.map((d) => d.blocks) }]}
-            format={(v) => `${formatInt(v)} block${v === 1 ? "" : "s"}`}
-            axisFormat={countAxis}
-            aria="zSide blocks per day"
-            caption="zSide blocks per day, dated by the L1 block each builds on"
-            emptyText="No zSide blocks in this window."
-          />
-        </ChartCard>
-        <ChartCard title="Fees claimed">
-          <DailyBars
-            dates={dates}
-            up={[{ key: "fees", label: "Fees", color: ZSIDE_COLOR, values: days.map((d) => d.feesSats) }]}
-            format={(v) => feeFormatter(maxFees, (s) => formatCoins(s, 8))(v)}
-            axisFormat={formatAxisFee}
-            aria="Fees claimed by zSide block producers per day"
-            caption="Transaction fees zSide block producers paid themselves each day"
-            emptyText="No fees were claimed in this window."
-          />
-        </ChartCard>
-      </div>
     </Panel>
   );
 }

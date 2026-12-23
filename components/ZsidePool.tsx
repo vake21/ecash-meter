@@ -8,8 +8,8 @@ import { axisCoinFormatter, formatCoins, formatPct } from "@/lib/format";
 // at the end of each day. The colour is zSide's series colour from the shared
 // palette (already validated on the dark surface); transparent coins are a
 // neutral, so only the shielded side carries hue.
-export const ZSIDE_COLOR = KNOWN_DRIVECHAINS.find((c) => c.slot === 98)?.color ?? "#008300";
-export const NEUTRAL = "#737373";
+const ZSIDE_COLOR = KNOWN_DRIVECHAINS.find((c) => c.slot === 98)?.color ?? "#008300";
+const NEUTRAL = "#737373";
 
 export default function ZsidePool({ pool }: { pool: ZsidePoolView | null }) {
   return (

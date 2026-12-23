@@ -1,8 +1,8 @@
-// One daily series as a line, for a running level (e.g. the size of a pool)
-// rather than a per-day amount, which DailyBars draws. Same geometry, type size
-// and gutters as DailyBars. Pure SVG, server-rendered; pointing anywhere in a
-// day's column marks it on the line and opens a tooltip (components/ChartHover).
-// The axis starts at zero, so the line's height reads as the size of the level.
+// One daily series as a line, for a running level (e.g. the size of a pool).
+// Same geometry, type size and gutters as FeeChart. Pure SVG, server-rendered;
+// pointing anywhere in a day's column marks it on the line and opens a tooltip
+// (components/ChartHover). The axis starts at zero, so the line's height reads
+// as the size of the level.
 
 import ChartHover, { type HoverDay } from "@/components/ChartHover";
 
