@@ -9,6 +9,7 @@ import {
   classifyBundle,
   dailyActivity,
   dailyShielded,
+  shieldingTotalsOf,
   summarizeUtxos,
   parseZsideBlock,
   sumTransparent,
@@ -139,4 +140,24 @@ test("dailyActivity buckets transactions, actions, blocks and fees by day", () =
   assert.equal(days[0].meltSats, 1024);
   assert.equal(days[1].shieldOutSats, 4_195_304);
   assert.equal(days[1].castSats, 4_195_304);
+});
+
+test("shieldingTotalsOf totals the last 7 and 30 days separately", () => {
+  const daily = Array.from({ length: 30 }, (_, i) => ({
+    date: `d${i}`,
+    // Oldest day first: only the last seven days count toward 7 days.
+    shieldInSats: i === 0 ? 1_000 : i === 22 ? 100 : i === 23 ? 10 : i === 29 ? 1 : 0,
+    shieldOutSats: i === 5 ? 7 : i === 28 ? 2 : 0,
+    meltSats: i === 0 ? 1_000 : 0,
+    castSats: i === 28 ? 2 : 0,
+    txs: 0,
+    shieldedTxs: 0,
+    actions: 0,
+    blocks: 0,
+    feesSats: 0,
+  }));
+  assert.deepEqual(shieldingTotalsOf(daily), [
+    { days: 7, shieldInSats: 11, shieldOutSats: 2, meltSats: 0, castSats: 2 },
+    { days: 30, shieldInSats: 1_111, shieldOutSats: 9, meltSats: 1_000, castSats: 2 },
+  ]);
 });

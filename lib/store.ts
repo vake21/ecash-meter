@@ -47,6 +47,8 @@ import { utcDate } from "./bmm";
 import {
   ZSIDE_SLOT,
   dailyActivity,
+  SHIELDING_PERIODS,
+  shieldingTotalsOf,
   dailyShielded,
   type ZsideHoldings,
   type ZsideWithdrawals,
@@ -252,11 +254,18 @@ export function loadZside(
   const txs = all<{ height: number; balance_sats: number | null; actions: number }>(
     "SELECT height, balance_sats, actions FROM zside_txs",
   );
-  const days = dailyActivity(
-    blocks.map((b) => ({ height: b.height, time: b.main_time, coinbaseSats: b.coinbase_sats })),
-    txs.map((t) => ({ height: t.height, balanceSats: t.balance_sats, actions: t.actions })),
-    dates,
-    utcDate,
+  const activityOn = (on: string[]) =>
+    dailyActivity(
+      blocks.map((b) => ({ height: b.height, time: b.main_time, coinbaseSats: b.coinbase_sats })),
+      txs.map((t) => ({ height: t.height, balanceSats: t.balance_sats, actions: t.actions })),
+      on,
+      utcDate,
+    );
+  const days = activityOn(dates);
+  // Both periods are always shown, whichever window the visitor picked.
+  const lastDate = dates.at(-1) ?? lastRead;
+  const shieldingTotals = shieldingTotalsOf(
+    activityOn(lastNDatesEnding(lastDate, Math.max(...SHIELDING_PERIODS))),
   );
   // Mean spacing of the window's blocks, by their L1 anchor times.
   const inWindow = blocks
@@ -278,6 +287,7 @@ export function loadZside(
     checkedAt: snap.taken_at,
     series: dates.map((date, i) => ({ date, shieldedSats: daily[i] })),
     days,
+    shieldingTotals,
     avgBlockSeconds,
     holdings: state<ZsideHoldings>("holdings"),
     withdrawals: state<ZsideWithdrawals>("withdrawals"),

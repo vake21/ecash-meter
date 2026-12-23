@@ -149,6 +149,10 @@ function demoZside(
         feesSats: 22_000 + (i % 4) * 3_000,
       };
     }),
+    shieldingTotals: [
+      { days: 7, shieldInSats: 690_000_000, shieldOutSats: 120_000_000, meltSats: 276_000_000, castSats: 48_000_000 },
+      { days: 30, shieldInSats: 3_050_000_000, shieldOutSats: 600_000_000, meltSats: 1_220_000_000, castSats: 240_000_000 },
+    ],
     avgBlockSeconds: 2_100,
     holdings: {
       origins: {

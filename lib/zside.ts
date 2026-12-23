@@ -279,6 +279,29 @@ export function dailyActivity(
   return days;
 }
 
+/** The periods, in days, that shielding activity is totalled over. */
+export const SHIELDING_PERIODS = [7, 30] as const;
+
+/** Coins moved into and out of the shielded pool over the last `days` days. */
+export interface ShieldingTotals
+  extends Pick<ZsideDay, "shieldInSats" | "shieldOutSats" | "meltSats" | "castSats"> {
+  days: number;
+}
+
+/** Totals for each period, from consecutive days ending with the latest. */
+export function shieldingTotalsOf(daily: ZsideDay[]): ShieldingTotals[] {
+  return SHIELDING_PERIODS.map((days) => {
+    const total = { days, shieldInSats: 0, shieldOutSats: 0, meltSats: 0, castSats: 0 };
+    for (const d of daily.slice(-days)) {
+      total.shieldInSats += d.shieldInSats;
+      total.shieldOutSats += d.shieldOutSats;
+      total.meltSats += d.meltSats;
+      total.castSats += d.castSats;
+    }
+    return total;
+  });
+}
+
 /** Where transparent coins came from, and how they're spread across addresses. */
 export interface ZsideHoldings {
   origins: Record<"deposit" | "reward" | "payment", { count: number; sats: number }>;

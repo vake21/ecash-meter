@@ -9,7 +9,7 @@
 
 import type { PendingWithdrawalView, ZsidePoolView } from "@/lib/types";
 import type { ZsideHoldings, ZsideWithdrawals } from "@/lib/zside";
-import DailyBars, { type BarSeries } from "@/components/DailyBars";
+import DailyBars from "@/components/DailyBars";
 import FeeChart from "@/components/FeeChart";
 import { Figure, NEUTRAL, ZSIDE_COLOR } from "@/components/ZsidePool";
 import {
@@ -61,48 +61,53 @@ const countAxis = (v: number) => formatInt(Math.round(v));
 // ── Shielding activity ──────────────────────────────────────────────────────
 
 export function ShieldingActivity({ pool }: { pool: ZsidePoolView }) {
-  const { days } = pool;
-  const dates = days.map((d) => d.date);
-  const inTotal = sum(days.map((d) => d.shieldInSats));
-  const outTotal = sum(days.map((d) => d.shieldOutSats));
-  const melt = sum(days.map((d) => d.meltSats));
-  const cast = sum(days.map((d) => d.castSats));
-  const max = Math.max(...days.map((d) => Math.max(d.shieldInSats, d.shieldOutSats)), 0);
-  const up: BarSeries[] = [
-    { key: "melt", label: "Melt / cast pieces (est.)", color: ZSIDE_COLOR, values: days.map((d) => d.meltSats) },
-    { key: "shield", label: "Plain shield / unshield", color: NEUTRAL, values: days.map((d) => d.shieldInSats - d.meltSats) },
-  ];
-  const down: BarSeries[] = [
-    { key: "melt", label: "Melt / cast pieces (est.)", color: ZSIDE_COLOR, values: days.map((d) => d.castSats) },
-    { key: "shield", label: "Plain shield / unshield", color: NEUTRAL, values: days.map((d) => d.shieldOutSats - d.castSats) },
-  ];
+  const { shieldingTotals } = pool;
+  const rows = [
+    { label: "Shielded", of: "shieldInSats" },
+    { label: "Unshielded", of: "shieldOutSats" },
+    { label: "Melted (est.)", of: "meltSats" },
+    { label: "Cast (est.)", of: "castSats" },
+  ] as const;
   return (
     <Panel
       title="Shielding activity"
-      note="Coins moved into the shielded pool (above the line) and out of it (below) each day."
+      note="Coins moved into the shielded pool (shielded) and out of it (unshielded). Melted is part of shielded, and cast is part of unshielded."
     >
-      <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Figure label="Shielded" value={formatCoins(inTotal, 4)} />
-        <Figure label="Unshielded" value={formatCoins(outTotal, 4)} />
-        <Figure label="Melted (est.)" value={inTotal > 0 ? formatPct(melt / inTotal, 0) : "—"} />
-        <Figure label="Cast (est.)" value={outTotal > 0 ? formatPct(cast / outTotal, 0) : "—"} />
-      </dl>
-      <div className="mt-5">
-        <DailyBars
-          dates={dates}
-          up={up}
-          down={down}
-          format={(v) => formatCoins(v, 4)}
-          axisFormat={axisCoinFormatter(max / 2)}
-          aria="ECX shielded and unshielded on zSide each day, split into melt/cast pieces and plain moves"
-          caption="ECX shielded (above the line) and unshielded (below) each day"
-          emptyText="Nothing was shielded or unshielded in this window."
-        />
-      </div>
+      <table className="mt-4 w-full text-sm">
+        <thead>
+          <tr className="text-[11px] uppercase tracking-[0.08em] text-neutral-500">
+            <th className="py-2 pr-4 text-left font-medium">
+              <span className="sr-only">Movement</span>
+            </th>
+            {shieldingTotals.map((t) => (
+              <th key={t.days} className="w-1/3 py-2 pl-4 text-right font-medium">
+                {t.days} days
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.of} className="border-t border-white/[0.06]">
+              <th scope="row" className="py-3 pr-4 text-left font-normal text-neutral-400">
+                {r.label}
+              </th>
+              {shieldingTotals.map((t) => (
+                <td
+                  key={t.days}
+                  className="whitespace-nowrap py-3 pl-4 text-right font-medium tabular-nums text-neutral-100"
+                >
+                  {formatCoins(t[r.of], 4)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="mt-3 text-xs leading-relaxed text-neutral-500">
         Melt and cast are zSide&apos;s private way to shield and unshield: the amount is
         split into power-of-two pieces sent on different days, each paying the same
-        fixed fee. A piece is recognised by its size, so these shares are estimates — a
+        fixed fee. A piece is recognised by its size, so these amounts are estimates — a
         plain shield of exactly a power-of-two amount looks the same.
       </p>
     </Panel>
