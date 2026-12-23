@@ -159,12 +159,6 @@ function Method() {
           them has. That is exactly what the shielded pool hides, so no figure here
           tries to.
         </li>
-        <li>
-          Melts and casts (zSide&apos;s privacy-preserving way to shield and
-          unshield in standard amounts over several days) are counted as their
-          pieces confirm, and told apart from plain shields by their power-of-two
-          sizes, which is why their amounts are marked as estimates.
-        </li>
       </ul>
     </section>
   );

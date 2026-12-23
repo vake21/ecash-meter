@@ -90,23 +90,15 @@ export function ShieldingActivity({ pool }: { pool: ZsidePoolView }) {
   return (
     <Panel
       title="Shielding activity"
-      note="Coins moved into the shielded pool (shielded) and out of it (unshielded). Melted is part of shielded, and cast is part of unshielded."
+      note="Coins moved into the shielded pool (shielded) and out of it (unshielded)."
     >
       <PeriodTable
         totals={pool.totals}
         rows={[
-          { label: "Shielded", value: (t) => formatCoins(t.shieldInSats, 4) },
-          { label: "Unshielded", value: (t) => formatCoins(t.shieldOutSats, 4) },
-          { label: "Melted (est.)", value: (t) => formatCoins(t.meltSats, 4) },
-          { label: "Cast (est.)", value: (t) => formatCoins(t.castSats, 4) },
+          { label: "Coins Shielded", value: (t) => formatCoins(t.shieldInSats, 4) },
+          { label: "Coins Unshielded", value: (t) => formatCoins(t.shieldOutSats, 4) },
         ]}
       />
-      <p className="mt-3 text-xs leading-relaxed text-neutral-500">
-        Melt and cast are zSide&apos;s private way to shield and unshield: the amount is
-        split into power-of-two pieces sent on different days, each paying the same
-        fixed fee. A piece is recognised by its size, so these amounts are estimates — a
-        plain shield of exactly a power-of-two amount looks the same.
-      </p>
     </Panel>
   );
 }

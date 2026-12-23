@@ -25,12 +25,6 @@ export const ZSIDE_SLOT = 98;
 export const ZSIDE_PARSER_VERSION = 2;
 
 /**
- * The fixed fee every melt and cast transaction pays (thunder-orchard's
- * wallet::STANDARD_FEE). Shared by all users so it can't link a user's pieces.
- */
-export const MELT_CAST_FEE_SATS = 1_000;
-
-/**
  * A withdrawal's payout and the L1 fee it pays, in sats. The node writes these
  * as `value` and `main_fee`; its API schema calls them `value_sats` and
  * `main_fee_sats`, so both are read.
@@ -140,30 +134,6 @@ export function parseZsideBlock(
   };
 }
 
-/** True for 1, 2, 4, 8, … (safe for amounts above 2^31, unlike bitwise tricks). */
-function isPowerOfTwo(n: number): boolean {
-  return Number.isSafeInteger(n) && n > 0 && 2 ** Math.round(Math.log2(n)) === n;
-}
-
-/**
- * What a bundle's value balance says about the transaction:
- *  - "melt":    shields exactly 2^n sats (a melt piece);
- *  - "cast":    unshields exactly 2^n + the standard fee (a cast piece);
- *  - "shield" / "unshield": any other amount in / out;
- *  - "private": moves nothing in or out (a fully shielded transfer);
- *  - null:      no Orchard bundle (transparent-only).
- * Melt/cast is a heuristic: a hand-made shield of exactly 2^n sats looks the
- * same, so totals built on it are labelled estimates.
- */
-export type ZsideTxKind = "melt" | "cast" | "shield" | "unshield" | "private";
-
-export function classifyBundle(balanceSats: number | null): ZsideTxKind | null {
-  if (balanceSats == null) return null;
-  if (balanceSats === 0) return "private";
-  if (balanceSats < 0) return isPowerOfTwo(-balanceSats) ? "melt" : "shield";
-  return isPowerOfTwo(balanceSats - MELT_CAST_FEE_SATS) ? "cast" : "unshield";
-}
-
 /** One entry of `list_utxos`. Output content is `{Value: sats}` or `{Withdrawal: {...}}`. */
 export interface ZsideUtxo {
   /** `{Deposit: "txid:vout"}`, `{Coinbase: {...}}` or `{Regular: {...}}`. */
@@ -212,10 +182,6 @@ export interface ZsideDay {
   shieldInSats: number;
   /** Sats moved out of the shielded pool (gross, all unshields incl. their fee). */
   shieldOutSats: number;
-  /** Of shieldInSats, the part in melt-sized pieces (estimate). */
-  meltSats: number;
-  /** Of shieldOutSats, the part in cast-sized pieces (estimate). */
-  castSats: number;
   /** Transactions (coinbase excluded). */
   txs: number;
   /** Of txs, those with an Orchard bundle. */
@@ -242,8 +208,6 @@ export function dailyActivity(
       date,
       shieldInSats: 0,
       shieldOutSats: 0,
-      meltSats: 0,
-      castSats: 0,
       txs: 0,
       shieldedTxs: 0,
       actions: 0,
@@ -266,15 +230,12 @@ export function dailyActivity(
     const day = dayOfHeight.get(t.height);
     if (!day) continue;
     day.txs++;
-    const kind = classifyBundle(t.balanceSats);
-    if (kind == null) continue;
+    const bal = t.balanceSats;
+    if (bal == null) continue; // no Orchard bundle: transparent only
     day.shieldedTxs++;
     day.actions += t.actions;
-    const bal = t.balanceSats!;
     if (bal < 0) day.shieldInSats += -bal;
     if (bal > 0) day.shieldOutSats += bal;
-    if (kind === "melt") day.meltSats += -bal;
-    if (kind === "cast") day.castSats += bal;
   }
   return days;
 }
@@ -296,8 +257,6 @@ export function activityTotals(daily: ZsideDay[]): ZsideTotals[] {
       days,
       shieldInSats: sum("shieldInSats"),
       shieldOutSats: sum("shieldOutSats"),
-      meltSats: sum("meltSats"),
-      castSats: sum("castSats"),
       txs: sum("txs"),
       shieldedTxs: sum("shieldedTxs"),
       actions: sum("actions"),

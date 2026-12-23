@@ -207,7 +207,7 @@ test("loadZside: hidden with no data, null before a snapshot, then totals and da
 
 test("stores per-transaction rows and chain-wide summaries", async () => {
   const node = new FakeZside(2);
-  node.balances.set(1, -1024); // a melt-sized shield
+  node.balances.set(1, -1024); // a shield
   node.utxos = [
     { outpoint: { Deposit: "aa:0" }, output: { address: "A", content: { Value: 700 } } },
     { outpoint: { Regular: {} }, output: { address: "B", content: { Value: 300 } } },

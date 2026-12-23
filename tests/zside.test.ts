@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  classifyBundle,
   dailyActivity,
   dailyShielded,
   activityTotals,
@@ -92,17 +91,6 @@ test("parser records each transaction and the fees the block producer claimed", 
   assert.equal(t12.outputs, 2);
 });
 
-test("classifyBundle spots melt and cast pieces by their sizes", () => {
-  assert.equal(classifyBundle(null), null);
-  assert.equal(classifyBundle(0), "private");
-  assert.equal(classifyBundle(-(2 ** 30)), "melt");
-  assert.equal(classifyBundle(-(2 ** 40)), "melt"); // above 2^31: no bitwise overflow
-  assert.equal(classifyBundle(-869_999_000), "shield");
-  // Real cast piece from block 14: 2^22 sats out plus the standard 1,000-sat fee.
-  assert.equal(classifyBundle(4_195_304), "cast");
-  assert.equal(classifyBundle(95_803_696), "unshield");
-});
-
 test("dailyActivity buckets transactions, actions, blocks and fees by day", () => {
   const day = (d: number) => Date.UTC(2026, 10, d, 12) / 1000;
   const toDate = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -113,9 +101,9 @@ test("dailyActivity buckets transactions, actions, blocks and fees by day", () =
       { height: 3, time: null, coinbaseSats: 5_000 }, // undated: left out
     ],
     [
-      { height: 1, balanceSats: -1024, actions: 2 }, // melt
+      { height: 1, balanceSats: -1024, actions: 2 }, // shield
       { height: 1, balanceSats: null, actions: 0 }, // transparent
-      { height: 2, balanceSats: 4_195_304, actions: 2 }, // cast
+      { height: 2, balanceSats: 4_195_304, actions: 2 }, // unshield
       { height: 3, balanceSats: -5, actions: 2 },
     ],
     ["2026-11-20", "2026-11-21"],
@@ -129,9 +117,7 @@ test("dailyActivity buckets transactions, actions, blocks and fees by day", () =
     ],
   );
   assert.equal(days[0].shieldInSats, 1024);
-  assert.equal(days[0].meltSats, 1024);
   assert.equal(days[1].shieldOutSats, 4_195_304);
-  assert.equal(days[1].castSats, 4_195_304);
 });
 
 test("activityTotals sums the last 7 and 30 days separately", () => {
@@ -140,8 +126,6 @@ test("activityTotals sums the last 7 and 30 days separately", () => {
     date: `d${i}`,
     shieldInSats: i === 0 ? 1_000 : i === 22 ? 100 : i === 23 ? 10 : i === 29 ? 1 : 0,
     shieldOutSats: i === 5 ? 7 : i === 28 ? 2 : 0,
-    meltSats: i === 0 ? 1_000 : 0,
-    castSats: i === 28 ? 2 : 0,
     txs: 3,
     shieldedTxs: 1,
     actions: 2,
@@ -150,11 +134,11 @@ test("activityTotals sums the last 7 and 30 days separately", () => {
   }));
   assert.deepEqual(activityTotals(daily), [
     {
-      days: 7, shieldInSats: 11, shieldOutSats: 2, meltSats: 0, castSats: 2,
+      days: 7, shieldInSats: 11, shieldOutSats: 2,
       txs: 21, shieldedTxs: 7, actions: 14, blocks: 280, feesSats: 700,
     },
     {
-      days: 30, shieldInSats: 1_111, shieldOutSats: 9, meltSats: 1_000, castSats: 2,
+      days: 30, shieldInSats: 1_111, shieldOutSats: 9,
       txs: 90, shieldedTxs: 30, actions: 60, blocks: 1_200, feesSats: 7_900,
     },
   ]);
