@@ -120,13 +120,13 @@ export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
   return (
     <Panel
       title="Chain activity"
-      note="Shielded transactions use the shielded pool, including moving coins into or out of it. Unshielded ones use only transparent coins."
+      note="Shielded transactions use the shielded pool, including moving coins into or out of it. Transparent ones never touch it."
     >
       <PeriodTable
         totals={pool.totals}
         rows={[
           { label: "Shielded transactions", value: (t) => formatInt(t.shieldedTxs) },
-          { label: "Unshielded transactions", value: (t) => formatInt(t.txs - t.shieldedTxs) },
+          { label: "Transparent transactions", value: (t) => formatInt(t.txs - t.shieldedTxs) },
           { label: "Orchard actions", value: (t) => formatInt(t.actions) },
           { label: "zSide blocks", value: (t) => formatInt(t.blocks) },
           { label: "Fees claimed", value: (t) => formatFee(t.feesSats) },
