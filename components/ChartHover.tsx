@@ -1,6 +1,6 @@
 "use client";
 
-// Hover layer for the server-rendered bar charts (FeeChart, DailyBars). The
+// Hover layer for the server-rendered charts (FeeChart, DailyBars, DailyLine). The
 // chart SVG stays server-rendered; this wrapper only listens for the pointer.
 //
 // Each day's bar is a <g data-day='{"date":…,"rows":[…]}'> holding a full-height

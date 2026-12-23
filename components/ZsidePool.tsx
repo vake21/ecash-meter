@@ -1,6 +1,6 @@
 import type { ZsidePoolView } from "@/lib/types";
 import { KNOWN_DRIVECHAINS } from "@/lib/config";
-import DailyBars from "@/components/DailyBars";
+import DailyLine from "@/components/DailyLine";
 import { axisCoinFormatter, formatCoins, formatPct } from "@/lib/format";
 
 // zSide is the one drivechain with a shielded pool, so its privacy split gets a
@@ -164,21 +164,16 @@ export function Figure({
   );
 }
 
-/** End-of-day shielded pool, one bar per day; hover a bar for its exact value. */
+/** End-of-day shielded pool as a line; hover a day for its exact value. */
 function ShieldedChart({ series }: { series: ZsidePoolView["series"] }) {
   const max = Math.max(0, ...series.map((p) => p.shieldedSats));
   return (
     <div className="mt-3">
-      <DailyBars
+      <DailyLine
         dates={series.map((p) => p.date)}
-        up={[
-          {
-            key: "shielded",
-            label: "Shielded",
-            color: ZSIDE_COLOR,
-            values: series.map((p) => p.shieldedSats),
-          },
-        ]}
+        values={series.map((p) => p.shieldedSats)}
+        label="Shielded"
+        color={ZSIDE_COLOR}
         format={(v) => formatCoins(v, 4)}
         axisFormat={axisCoinFormatter(max / 4)}
         aria="ECX in zSide's shielded pool at the end of each day"
