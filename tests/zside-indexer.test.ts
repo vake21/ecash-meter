@@ -19,7 +19,6 @@ class FakeZside {
   balances = new Map<number, number>();
   utxos: ZsideUtxo[] = [{ output: { content: { Value: 1_000 } } }];
   wealth = 1_000;
-  pendingBundle: unknown = null;
   bundles = new Map<string, unknown>();
   private segments: { from: number; tag: string }[] = [{ from: 0, tag: "a" }];
   constructor(public tip: number) {}
@@ -54,12 +53,8 @@ class FakeZside {
         return this.utxos as T;
       case "sidechain_wealth":
         return this.wealth as T;
-      case "pending_withdrawal_bundle":
-        return this.pendingBundle as T;
       case "get_withdrawal_bundle":
         return (this.bundles.get(params[0] as string) ?? null) as T;
-      case "latest_failed_withdrawal_bundle_height":
-        return null as T;
       default:
         throw new Error(`unexpected method ${method}`);
     }
@@ -218,9 +213,6 @@ test("stores per-transaction rows and chain-wide summaries", async () => {
     { outpoint: { Regular: {} }, output: { address: "B", content: { Value: 300 } } },
   ];
   node.wealth = 2_024;
-  node.pendingBundle = {
-    spend_utxos: [[{}, { content: { Withdrawal: { value: 500, main_fee: 20 } } }]],
-  };
   await runZsideIndexer(deps(node));
   const txs = all<{ height: number; balance_sats: number | null }>(
     "SELECT height, balance_sats FROM zside_txs ORDER BY height",
@@ -230,11 +222,7 @@ test("stores per-transaction rows and chain-wide summaries", async () => {
     JSON.parse(get<{ json: string }>("SELECT json FROM zside_state WHERE key = ?", k)!.json);
   assert.equal(state("holdings").origins.deposit.sats, 700);
   assert.equal(state("holdings").addresses, 2);
-  assert.deepEqual(state("withdrawals"), {
-    pendingBundle: { count: 1, sats: 520 },
-    votingBundles: [],
-    lastFailedHeight: null,
-  });
+  assert.deepEqual(state("withdrawals"), { votingBundles: [] });
 });
 
 test("a withdrawal waiting for a bundle doesn't stop the run", async () => {

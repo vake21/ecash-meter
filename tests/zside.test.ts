@@ -108,7 +108,6 @@ test("summarizeUtxos splits transparent coins by origin and address", () => {
   const total = h.origins.deposit.sats + h.origins.reward.sats + h.origins.payment.sats;
   assert.equal(total, 10_447_090_184);
   assert.ok(h.addresses > 0 && h.top10Sats <= total && h.largestSats <= h.top10Sats);
-  assert.equal(h.queuedWithdrawals.count, 0);
 });
 
 test("dailyActivity buckets transactions, actions, blocks and fees by day", () => {

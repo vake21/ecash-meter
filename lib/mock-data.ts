@@ -159,12 +159,9 @@ function demoZside(
       addresses: 212,
       largestSats: 1_100_000_000,
       top10Sats: 4_300_000_000,
-      queuedWithdrawals: { count: 2, sats: 150_000_000 },
     },
     withdrawals: {
-      pendingBundle: null,
       votingBundles: [{ m6id: "de".repeat(32), count: 3, sats: 410_000_000 }],
-      lastFailedHeight: null,
     },
     voting: [
       {

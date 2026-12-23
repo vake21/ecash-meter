@@ -21,8 +21,7 @@ export const ALLOWED = new Map([
   ["get_block", (p) => p.length === 2 && isHash(p[0]) && p[1] === true],
   ["list_utxos", none],
   ["sidechain_wealth", none],
-  ["pending_withdrawal_bundle", none],
-  ["latest_failed_withdrawal_bundle_height", none],
+  ["get_withdrawal_bundle", (p) => p.length === 1 && isHash(p[0])],
 ]);
 
 /** The request to forward, or null to refuse. */

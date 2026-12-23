@@ -13,7 +13,6 @@ import {
   summarizeBundle,
   summarizeUtxos,
   type ZsideBundleLookup,
-  type ZsidePendingBundle,
   type ZsideUtxo,
   type ZsideWithdrawals,
   type ZsideVerboseBlock,
@@ -215,20 +214,13 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
     try {
       const found = await zside<ZsideBundleLookup | null>("get_withdrawal_bundle", [m6id]);
       const known = typeof found?.info === "object" ? found.info.Known : undefined;
-      const contents = known && summarizeBundle(known);
-      if (contents) votingBundles.push({ m6id, ...contents });
+      if (known) votingBundles.push({ m6id, ...summarizeBundle(known) });
     } catch (err) {
       // The page still shows the bundle and its votes, without what is inside.
       log(`[zside] can't look up bundle ${m6id.slice(0, 8)}: ${(err as Error).message}`);
     }
   }
-  const withdrawals: ZsideWithdrawals = {
-    pendingBundle: summarizeBundle(
-      await zside<ZsidePendingBundle | null>("pending_withdrawal_bundle"),
-    ),
-    votingBundles,
-    lastFailedHeight: await zside<number | null>("latest_failed_withdrawal_bundle_height"),
-  };
+  const withdrawals: ZsideWithdrawals = { votingBundles };
   const stamp = now();
   for (const [key, value] of [
     ["holdings", summarizeUtxos(utxos)],

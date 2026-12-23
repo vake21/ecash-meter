@@ -113,11 +113,7 @@ export default async function ZsidePage({
               <ShieldingActivity pool={zside} />
               <ChainActivity pool={zside} />
               <TransparentCoins holdings={zside.holdings} transparentSats={zside.transparentSats} />
-              <Withdrawals
-                withdrawals={zside.withdrawals}
-                holdings={zside.holdings}
-                voting={zside.voting}
-              />
+              <Withdrawals withdrawals={zside.withdrawals} voting={zside.voting} />
               <OnL1 pool={zside} windowDays={windowDays} />
             </>
           ) : null}

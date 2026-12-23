@@ -262,65 +262,46 @@ export function TransparentCoins({
 
 // ── Withdrawals ─────────────────────────────────────────────────────────────
 
-const withdrawalCount = (n: number) => `${formatInt(n)} withdrawal${n === 1 ? "" : "s"}`;
-
 export function Withdrawals({
   withdrawals,
-  holdings,
   voting,
 }: {
   withdrawals: ZsideWithdrawals | null;
-  holdings: ZsideHoldings | null;
   /** Bundles being voted on, from the L1 side; null when unknown. */
   voting: PendingWithdrawalView[] | null;
 }) {
-  if (!withdrawals) return null;
-  const queued = holdings?.queuedWithdrawals;
-  const bundle = withdrawals.pendingBundle;
   // Votes come from L1 and contents from zSide, read a few minutes apart: a
   // bundle just proposed can have votes before its contents are known.
-  const contents = new Map((withdrawals.votingBundles ?? []).map((b) => [b.m6id, b]));
+  const contents = new Map((withdrawals?.votingBundles ?? []).map((b) => [b.m6id, b]));
   return (
     <Panel
-      title="Withdrawals in progress"
-      note="zSide's side of the peg-out: withdrawals waiting for a bundle, then waiting to be proposed on eCash, then voted on by L1 miners."
+      title="Withdrawal bundles being voted on"
+      note="Withdrawals to eCash are grouped into bundles, which L1 miners vote on before they are paid. Amounts include the L1 fee."
     >
-      <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Figure
-          label="Waiting for a bundle"
-          value={queued && queued.count > 0 ? formatCoins(queued.sats, 4) : "None"}
-          sub={queued && queued.count > 0 ? withdrawalCount(queued.count) : undefined}
-        />
-        <Figure
-          label="Bundle not on eCash yet"
-          value={bundle ? formatCoins(bundle.sats, 4) : "None"}
-          sub={bundle ? withdrawalCount(bundle.count) : undefined}
-        />
-        {voting == null || voting.length === 0 ? (
-          <Figure label="Being voted on" value={voting == null ? "Unknown" : "None"} />
-        ) : (
-          voting.map((b) => {
+      {voting == null || voting.length === 0 ? (
+        <p className="mt-4 text-sm text-neutral-400">
+          {voting == null ? "Not known right now." : "None right now."}
+        </p>
+      ) : (
+        <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {voting.map((b) => {
             const inside = contents.get(b.m6id);
             const votes = `${formatInt(b.votes)} of ${formatInt(b.votesNeeded)} votes`;
             return (
               <Figure
                 key={b.m6id}
-                label="Being voted on"
+                label={`Bundle ${b.m6id.slice(0, 8)}…`}
                 value={inside ? formatCoins(inside.sats, 4) : "Amount not read yet"}
-                sub={inside ? `${withdrawalCount(inside.count)} · ${votes}` : votes}
+                sub={
+                  inside
+                    ? `${formatInt(inside.count)} withdrawal${inside.count === 1 ? "" : "s"} · ${votes}`
+                    : votes
+                }
               />
             );
-          })
-        )}
-        <Figure
-          label="Last failed bundle"
-          value={withdrawals.lastFailedHeight != null ? `zSide #${formatInt(withdrawals.lastFailedHeight)}` : "None"}
-        />
-      </dl>
-      <p className="mt-3 text-xs text-neutral-500">
-        Amounts include the L1 fee each withdrawal pays. The main page shows the same
-        bundles from the L1 side, with their vote counts.
-      </p>
+          })}
+        </dl>
+      )}
     </Panel>
   );
 }

@@ -287,8 +287,6 @@ export interface ZsideHoldings {
   /** Sats held by the largest address, and by the 10 largest together. */
   largestSats: number;
   top10Sats: number;
-  /** Withdrawal outputs waiting to go into a bundle. */
-  queuedWithdrawals: { count: number; sats: number };
 }
 
 export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
@@ -298,7 +296,6 @@ export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
     payment: { count: 0, sats: 0 },
   };
   const byAddress = new Map<string, number>();
-  const queuedWithdrawals = { count: 0, sats: 0 };
   for (const u of utxos) {
     const v = outputValue(u.output?.content);
     const kind = Object.keys(u.outpoint ?? {})[0];
@@ -308,10 +305,6 @@ export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
     bucket.sats += v;
     const addr = u.output?.address;
     if (addr != null) byAddress.set(addr, (byAddress.get(addr) ?? 0) + v);
-    if ("Withdrawal" in (u.output?.content ?? {})) {
-      queuedWithdrawals.count++;
-      queuedWithdrawals.sats += v;
-    }
   }
   const held = [...byAddress.values()].filter((v) => v > 0).sort((a, b) => b - a);
   return {
@@ -319,39 +312,33 @@ export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
     addresses: held.length,
     largestSats: held[0] ?? 0,
     top10Sats: held.slice(0, 10).reduce((s, v) => s + v, 0),
-    queuedWithdrawals,
   };
 }
 
-/**
- * The node's `pending_withdrawal_bundle`: a bundle zSide has put together that
- * is not on L1 yet. Null when none — which includes the whole time a bundle is
- * being voted on, since the node stops calling it pending once L1 has it.
- */
-export interface ZsidePendingBundle {
+/** A bundle's contents, as the node lists them. */
+export interface ZsideBundle {
   spend_utxos: [unknown, { content: ZsideOutputContent }][];
 }
 
-/** Withdrawals in progress on zSide's side of the peg. */
+/** Withdrawals in progress on zSide. */
 export interface ZsideWithdrawals {
-  /** A bundle put together on zSide but not proposed on L1 yet, if any. */
-  pendingBundle: { count: number; sats: number } | null;
   /**
    * What is inside each bundle L1 miners are voting on, by M6id (byte-reversed,
    * as shown on the main page). Absent in state saved before this was recorded.
    */
   votingBundles?: { m6id: string; count: number; sats: number }[];
-  /** zSide height of the most recent bundle that failed, if any. */
-  lastFailedHeight: number | null;
 }
 
-/** The parts of a `get_withdrawal_bundle(m6id)` response we read (null if unknown). */
+/**
+ * The parts of a `get_withdrawal_bundle(m6id)` response we read (null if
+ * unknown). Not `pending_withdrawal_bundle`: that is empty once L1 has the
+ * bundle, so for the whole time it is being voted on.
+ */
 export interface ZsideBundleLookup {
-  info: { Known?: ZsidePendingBundle } | string;
+  info: { Known?: ZsideBundle } | string;
 }
 
-export function summarizeBundle(bundle: ZsidePendingBundle | null): ZsideWithdrawals["pendingBundle"] {
-  if (bundle == null) return null;
+export function summarizeBundle(bundle: ZsideBundle): { count: number; sats: number } {
   const items = bundle.spend_utxos ?? [];
   return {
     count: items.length,
