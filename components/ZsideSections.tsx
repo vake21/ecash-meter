@@ -1,7 +1,7 @@
-// The /zside page's sections beyond the shielded/transparent split: shielding
-// activity, chain activity, withdrawals, and zSide's figures on eCash L1.
-// Server-rendered. The activity tables always show 7 and 30 days; the L1
-// figures follow the chosen window.
+// The /zside page's sections beyond the shielded/transparent split: chain
+// activity, withdrawals, and zSide's figures on eCash L1. Server-rendered. The
+// activity table always shows 7 and 30 days; the L1 figures follow the chosen
+// window.
 
 import type { PendingWithdrawalView, ZsidePoolView } from "@/lib/types";
 import type { ZsideTotals, ZsideWithdrawals } from "@/lib/zside";
@@ -84,25 +84,6 @@ function PeriodTable({
   );
 }
 
-// ── Shielding activity ──────────────────────────────────────────────────────
-
-export function ShieldingActivity({ pool }: { pool: ZsidePoolView }) {
-  return (
-    <Panel
-      title="Shielding activity"
-      note="Coins moved into the shielded pool (shielded) and out of it (unshielded)."
-    >
-      <PeriodTable
-        totals={pool.totals}
-        rows={[
-          { label: "Coins Shielded", value: (t) => formatCoins(t.shieldInSats, 4) },
-          { label: "Coins Unshielded", value: (t) => formatCoins(t.shieldOutSats, 4) },
-        ]}
-      />
-    </Panel>
-  );
-}
-
 // ── Chain activity ──────────────────────────────────────────────────────────
 
 export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
@@ -112,13 +93,15 @@ export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
   return (
     <Panel
       title="Chain activity"
-      note="Shielded transactions use the shielded pool, including moving coins into or out of it. Transparent ones never touch it."
+      note="Shielded transactions use the shielded pool, including moving coins into or out of it. Transparent ones never touch it. Coins shielded moved into the pool, and coins unshielded moved out."
     >
       <PeriodTable
         totals={pool.totals}
         rows={[
           { label: "Shielded transactions", value: (t) => formatInt(t.shieldedTxs) },
           { label: "Transparent transactions", value: (t) => formatInt(t.txs - t.shieldedTxs) },
+          { label: "Coins Shielded", value: (t) => formatCoins(t.shieldInSats, 4) },
+          { label: "Coins Unshielded", value: (t) => formatCoins(t.shieldOutSats, 4) },
           { label: "zSide blocks", value: (t) => formatInt(t.blocks) },
           { label: "Fees claimed", value: (t) => formatFee(t.feesSats) },
         ]}

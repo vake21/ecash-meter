@@ -8,7 +8,6 @@ import ChainNav, { chainHref } from "@/components/ChainNav";
 import {
   ChainActivity,
   OnL1,
-  ShieldingActivity,
   Withdrawals,
 } from "@/components/ZsideSections";
 import {
@@ -109,7 +108,6 @@ export default async function ZsidePage({
           <ZsidePool pool={zside} />
           {zside ? (
             <>
-              <ShieldingActivity pool={zside} />
               <ChainActivity pool={zside} />
               <Withdrawals withdrawals={zside.withdrawals} voting={zside.voting} />
               <OnL1 pool={zside} windowDays={windowDays} />
