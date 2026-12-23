@@ -7,7 +7,7 @@
 // by a "BMM bid" transaction whose fee is paid to the L1 miner. Summing those
 // bids per sidechain slot tells us how much each drivechain feeds L1 security.
 
-import type { ShieldingTotals, ZsideDay, ZsideHoldings, ZsideWithdrawals } from "./zside";
+import type { ShieldingTotals, ZsideDay, ZsideWithdrawals } from "./zside";
 
 /** Static metadata for one drivechain (BIP 300 sidechain slot). */
 export interface Drivechain {
@@ -167,8 +167,6 @@ export interface ZsidePoolView {
   shieldingTotals: ShieldingTotals[];
   /** Mean seconds between zSide blocks in the window; absent with < 2 blocks. */
   avgBlockSeconds?: number;
-  /** Transparent coins by origin and address spread; null before the indexer records it. */
-  holdings: ZsideHoldings | null;
   /** Withdrawals in progress on zSide; null before the indexer records it. */
   withdrawals: ZsideWithdrawals | null;
   /** zSide's bundles L1 miners are voting on, from the L1 side; null when unknown. */

@@ -8,7 +8,7 @@
 // "private" across the page.
 
 import type { PendingWithdrawalView, ZsidePoolView } from "@/lib/types";
-import type { ZsideHoldings, ZsideWithdrawals } from "@/lib/zside";
+import type { ZsideWithdrawals } from "@/lib/zside";
 import DailyBars from "@/components/DailyBars";
 import FeeChart from "@/components/FeeChart";
 import { Figure, NEUTRAL, ZSIDE_COLOR } from "@/components/ZsidePool";
@@ -194,73 +194,6 @@ export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
           />
         </ChartCard>
       </div>
-    </Panel>
-  );
-}
-
-// ── Transparent coins ───────────────────────────────────────────────────────
-
-export function TransparentCoins({
-  holdings,
-  transparentSats,
-}: {
-  holdings: ZsideHoldings | null;
-  transparentSats: number;
-}) {
-  if (!holdings) return null;
-  const rows = [
-    { key: "deposit", label: "Deposits not yet moved", ...holdings.origins.deposit },
-    { key: "payment", label: "Received in payments", ...holdings.origins.payment },
-    { key: "reward", label: "Block rewards (fees)", ...holdings.origins.reward },
-  ];
-  const total = Math.max(transparentSats, 1);
-  return (
-    <Panel
-      title="Transparent coins"
-      note="Where zSide's visible coins came from and how they're spread — current, not windowed."
-    >
-      <ul className="mt-4 space-y-3">
-        {rows.map((r) => (
-          <li key={r.key}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-              <span className="text-neutral-300">{r.label}</span>
-              <span className="tabular-nums text-neutral-100">
-                {formatCoins(r.sats, 4)}
-                <span className="text-neutral-500">
-                  {" "}
-                  · {formatPct(r.sats / total, 1)} · {formatInt(r.count)} coin{r.count === 1 ? "" : "s"}
-                </span>
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800">
-              <span
-                className="block h-full rounded-full"
-                style={{
-                  width: `${r.sats > 0 ? Math.max((r.sats / total) * 100, 1) : 0}%`,
-                  backgroundColor: NEUTRAL,
-                }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <Figure label="Addresses holding coins" value={formatInt(holdings.addresses)} />
-        <Figure
-          label="Largest address"
-          value={formatPct(holdings.largestSats / total, 1)}
-          sub={formatCoins(holdings.largestSats, 4)}
-        />
-        <Figure
-          label="10 largest addresses"
-          value={formatPct(holdings.top10Sats / total, 1)}
-          sub={formatCoins(holdings.top10Sats, 4)}
-        />
-      </dl>
-      <p className="mt-3 text-xs text-neutral-500">
-        Shares are of transparent coins only. One person can use many addresses, so
-        this is an upper bound on how spread out holdings are.
-      </p>
     </Panel>
   );
 }

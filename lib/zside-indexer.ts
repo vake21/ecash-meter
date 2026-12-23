@@ -11,7 +11,6 @@ import {
   parseZsideBlock,
   sumTransparent,
   summarizeBundle,
-  summarizeUtxos,
   type ZsideBundleLookup,
   type ZsideUtxo,
   type ZsideWithdrawals,
@@ -207,8 +206,7 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
   const transparent = sumTransparent(utxos);
   const wealth = await zside<number>("sidechain_wealth");
 
-  // Chain-wide summaries that aren't per block: where transparent coins came
-  // from and how they're spread, and withdrawals in progress.
+  // Withdrawals in progress: what is inside each bundle L1 miners are voting on.
   const votingBundles: NonNullable<ZsideWithdrawals["votingBundles"]> = [];
   for (const m6id of openBundleIds()) {
     try {
@@ -222,18 +220,12 @@ export async function runZsideIndexer(deps: ZsideIndexerDeps): Promise<ZsideInde
   }
   const withdrawals: ZsideWithdrawals = { votingBundles };
   const stamp = now();
-  for (const [key, value] of [
-    ["holdings", summarizeUtxos(utxos)],
-    ["withdrawals", withdrawals],
-  ] as const) {
-    run(
-      `INSERT INTO zside_state (key, json, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT (key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
-      key,
-      JSON.stringify(value),
-      stamp,
-    );
-  }
+  run(
+    `INSERT INTO zside_state (key, json, updated_at) VALUES ('withdrawals', ?, ?)
+     ON CONFLICT (key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
+    JSON.stringify(withdrawals),
+    stamp,
+  );
   // One row per distinct state: an unchanged re-check just moves the latest
   // row's timestamp forward, so a 5-minute timer doesn't pile up duplicates.
   const latest = get<{

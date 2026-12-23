@@ -10,7 +10,6 @@ import {
   dailyActivity,
   dailyShielded,
   shieldingTotalsOf,
-  summarizeUtxos,
   parseZsideBlock,
   sumTransparent,
   type ZsideUtxo,
@@ -102,13 +101,6 @@ test("classifyBundle spots melt and cast pieces by their sizes", () => {
   // Real cast piece from block 14: 2^22 sats out plus the standard 1,000-sat fee.
   assert.equal(classifyBundle(4_195_304), "cast");
   assert.equal(classifyBundle(95_803_696), "unshield");
-});
-
-test("summarizeUtxos splits transparent coins by origin and address", () => {
-  const h = summarizeUtxos(load<ZsideUtxo[]>("list_utxos.json"));
-  const total = h.origins.deposit.sats + h.origins.reward.sats + h.origins.payment.sats;
-  assert.equal(total, 10_447_090_184);
-  assert.ok(h.addresses > 0 && h.top10Sats <= total && h.largestSats <= h.top10Sats);
 });
 
 test("dailyActivity buckets transactions, actions, blocks and fees by day", () => {

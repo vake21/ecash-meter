@@ -302,42 +302,6 @@ export function shieldingTotalsOf(daily: ZsideDay[]): ShieldingTotals[] {
   });
 }
 
-/** Where transparent coins came from, and how they're spread across addresses. */
-export interface ZsideHoldings {
-  origins: Record<"deposit" | "reward" | "payment", { count: number; sats: number }>;
-  /** Addresses holding at least one transparent coin. */
-  addresses: number;
-  /** Sats held by the largest address, and by the 10 largest together. */
-  largestSats: number;
-  top10Sats: number;
-}
-
-export function summarizeUtxos(utxos: ZsideUtxo[]): ZsideHoldings {
-  const origins: ZsideHoldings["origins"] = {
-    deposit: { count: 0, sats: 0 },
-    reward: { count: 0, sats: 0 },
-    payment: { count: 0, sats: 0 },
-  };
-  const byAddress = new Map<string, number>();
-  for (const u of utxos) {
-    const v = outputValue(u.output?.content);
-    const kind = Object.keys(u.outpoint ?? {})[0];
-    const bucket =
-      kind === "Deposit" ? origins.deposit : kind === "Coinbase" ? origins.reward : origins.payment;
-    bucket.count++;
-    bucket.sats += v;
-    const addr = u.output?.address;
-    if (addr != null) byAddress.set(addr, (byAddress.get(addr) ?? 0) + v);
-  }
-  const held = [...byAddress.values()].filter((v) => v > 0).sort((a, b) => b - a);
-  return {
-    origins,
-    addresses: held.length,
-    largestSats: held[0] ?? 0,
-    top10Sats: held.slice(0, 10).reduce((s, v) => s + v, 0),
-  };
-}
-
 /** A bundle's contents, as the node lists them. */
 export interface ZsideBundle {
   spend_utxos: [unknown, { content: ZsideOutputContent }][];

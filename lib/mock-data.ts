@@ -154,16 +154,6 @@ function demoZside(
       { days: 30, shieldInSats: 3_050_000_000, shieldOutSats: 600_000_000, meltSats: 1_220_000_000, castSats: 240_000_000 },
     ],
     avgBlockSeconds: 2_100,
-    holdings: {
-      origins: {
-        deposit: { count: 41, sats: 7_200_000_000 },
-        reward: { count: 380, sats: 520_000 },
-        payment: { count: 96, sats: 2_669_480_000 },
-      },
-      addresses: 212,
-      largestSats: 1_100_000_000,
-      top10Sats: 4_300_000_000,
-    },
     withdrawals: {
       votingBundles: [{ m6id: "de".repeat(32), count: 3, sats: 410_000_000 }],
     },

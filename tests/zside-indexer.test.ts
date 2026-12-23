@@ -220,8 +220,6 @@ test("stores per-transaction rows and chain-wide summaries", async () => {
   assert.deepEqual(txs.map((t) => [t.height, t.balance_sats]), [[1, -1024]]);
   const state = (k: string) =>
     JSON.parse(get<{ json: string }>("SELECT json FROM zside_state WHERE key = ?", k)!.json);
-  assert.equal(state("holdings").origins.deposit.sats, 700);
-  assert.equal(state("holdings").addresses, 2);
   assert.deepEqual(state("withdrawals"), { votingBundles: [] });
 });
 

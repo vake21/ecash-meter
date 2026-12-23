@@ -50,7 +50,6 @@ import {
   SHIELDING_PERIODS,
   shieldingTotalsOf,
   dailyShielded,
-  type ZsideHoldings,
   type ZsideWithdrawals,
 } from "./zside";
 import {
@@ -289,7 +288,6 @@ export function loadZside(
     days,
     shieldingTotals,
     avgBlockSeconds,
-    holdings: state<ZsideHoldings>("holdings"),
     withdrawals: state<ZsideWithdrawals>("withdrawals"),
     voting: voting?.filter((b) => b.slot === ZSIDE_SLOT) ?? null,
     l1: stats.find((s) => s.chain.slot === ZSIDE_SLOT) ?? null,
