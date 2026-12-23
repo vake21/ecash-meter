@@ -9,7 +9,7 @@ import {
   classifyBundle,
   dailyActivity,
   dailyShielded,
-  shieldingTotalsOf,
+  activityTotals,
   parseZsideBlock,
   sumTransparent,
   type ZsideUtxo,
@@ -134,22 +134,28 @@ test("dailyActivity buckets transactions, actions, blocks and fees by day", () =
   assert.equal(days[1].castSats, 4_195_304);
 });
 
-test("shieldingTotalsOf totals the last 7 and 30 days separately", () => {
+test("activityTotals sums the last 7 and 30 days separately", () => {
+  // Oldest day first; the last seven days are 23 to 29.
   const daily = Array.from({ length: 30 }, (_, i) => ({
     date: `d${i}`,
-    // Oldest day first: only the last seven days count toward 7 days.
     shieldInSats: i === 0 ? 1_000 : i === 22 ? 100 : i === 23 ? 10 : i === 29 ? 1 : 0,
     shieldOutSats: i === 5 ? 7 : i === 28 ? 2 : 0,
     meltSats: i === 0 ? 1_000 : 0,
     castSats: i === 28 ? 2 : 0,
-    txs: 0,
-    shieldedTxs: 0,
-    actions: 0,
-    blocks: 0,
-    feesSats: 0,
+    txs: 3,
+    shieldedTxs: 1,
+    actions: 2,
+    blocks: 40,
+    feesSats: i === 22 ? 5_000 : 100,
   }));
-  assert.deepEqual(shieldingTotalsOf(daily), [
-    { days: 7, shieldInSats: 11, shieldOutSats: 2, meltSats: 0, castSats: 2 },
-    { days: 30, shieldInSats: 1_111, shieldOutSats: 9, meltSats: 1_000, castSats: 2 },
+  assert.deepEqual(activityTotals(daily), [
+    {
+      days: 7, shieldInSats: 11, shieldOutSats: 2, meltSats: 0, castSats: 2,
+      txs: 21, shieldedTxs: 7, actions: 14, blocks: 280, feesSats: 700,
+    },
+    {
+      days: 30, shieldInSats: 1_111, shieldOutSats: 9, meltSats: 1_000, castSats: 2,
+      txs: 90, shieldedTxs: 30, actions: 60, blocks: 1_200, feesSats: 7_900,
+    },
   ]);
 });

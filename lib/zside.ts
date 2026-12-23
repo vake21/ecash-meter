@@ -279,26 +279,31 @@ export function dailyActivity(
   return days;
 }
 
-/** The periods, in days, that shielding activity is totalled over. */
-export const SHIELDING_PERIODS = [7, 30] as const;
+/** The periods, in days, that zSide activity is totalled over. */
+export const ACTIVITY_PERIODS = [7, 30] as const;
 
-/** Coins moved into and out of the shielded pool over the last `days` days. */
-export interface ShieldingTotals
-  extends Pick<ZsideDay, "shieldInSats" | "shieldOutSats" | "meltSats" | "castSats"> {
+/** Activity over the last `days` days: every ZsideDay figure, summed. */
+export interface ZsideTotals extends Omit<ZsideDay, "date"> {
   days: number;
 }
 
 /** Totals for each period, from consecutive days ending with the latest. */
-export function shieldingTotalsOf(daily: ZsideDay[]): ShieldingTotals[] {
-  return SHIELDING_PERIODS.map((days) => {
-    const total = { days, shieldInSats: 0, shieldOutSats: 0, meltSats: 0, castSats: 0 };
-    for (const d of daily.slice(-days)) {
-      total.shieldInSats += d.shieldInSats;
-      total.shieldOutSats += d.shieldOutSats;
-      total.meltSats += d.meltSats;
-      total.castSats += d.castSats;
-    }
-    return total;
+export function activityTotals(daily: ZsideDay[]): ZsideTotals[] {
+  return ACTIVITY_PERIODS.map((days) => {
+    const recent = daily.slice(-days);
+    const sum = (key: keyof Omit<ZsideDay, "date">) => recent.reduce((s, d) => s + d[key], 0);
+    return {
+      days,
+      shieldInSats: sum("shieldInSats"),
+      shieldOutSats: sum("shieldOutSats"),
+      meltSats: sum("meltSats"),
+      castSats: sum("castSats"),
+      txs: sum("txs"),
+      shieldedTxs: sum("shieldedTxs"),
+      actions: sum("actions"),
+      blocks: sum("blocks"),
+      feesSats: sum("feesSats"),
+    };
   });
 }
 

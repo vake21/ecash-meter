@@ -1,10 +1,10 @@
 // The /zside page's sections beyond the shielded/transparent split: shielding
 // activity, chain activity, withdrawals, and zSide's figures on eCash L1.
-// Server-rendered; every figure covers the chosen window unless it says
-// otherwise.
+// Server-rendered. The activity tables always show 7 and 30 days; the L1
+// figures follow the chosen window.
 
 import type { PendingWithdrawalView, ZsidePoolView } from "@/lib/types";
-import type { ZsideWithdrawals } from "@/lib/zside";
+import type { ZsideTotals, ZsideWithdrawals } from "@/lib/zside";
 import FeeChart from "@/components/FeeChart";
 import { Figure } from "@/components/ZsidePool";
 import {
@@ -13,8 +13,6 @@ import {
   formatInt,
   formatPct,
 } from "@/lib/format";
-
-const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
 function Panel({
   title,
@@ -43,59 +41,66 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-/** Seconds as "≈ 35 min" / "≈ 2.4 h". */
-function formatSpacing(seconds: number): string {
-  return seconds < 3600
-    ? `≈ ${Math.max(1, Math.round(seconds / 60))} min`
-    : `≈ ${(seconds / 3600).toFixed(1)} h`;
+/** Rows of zSide activity, one column per period (7 and 30 days). */
+function PeriodTable({
+  totals,
+  rows,
+}: {
+  totals: ZsideTotals[];
+  rows: { label: string; value: (t: ZsideTotals) => string }[];
+}) {
+  return (
+    <table className="mt-4 w-full text-sm">
+      <thead>
+        <tr className="text-[11px] uppercase tracking-[0.08em] text-neutral-500">
+          <th className="py-2 pr-4 text-left font-medium">
+            <span className="sr-only">Figure</span>
+          </th>
+          {totals.map((t) => (
+            <th key={t.days} className="w-1/3 py-2 pl-4 text-right font-medium">
+              {t.days} days
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.label} className="border-t border-white/[0.06]">
+            <th scope="row" className="py-3 pr-4 text-left font-normal text-neutral-400">
+              {r.label}
+            </th>
+            {totals.map((t) => (
+              <td
+                key={t.days}
+                className="whitespace-nowrap py-3 pl-4 text-right font-medium tabular-nums text-neutral-100"
+              >
+                {r.value(t)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 // ── Shielding activity ──────────────────────────────────────────────────────
 
 export function ShieldingActivity({ pool }: { pool: ZsidePoolView }) {
-  const { shieldingTotals } = pool;
-  const rows = [
-    { label: "Shielded", of: "shieldInSats" },
-    { label: "Unshielded", of: "shieldOutSats" },
-    { label: "Melted (est.)", of: "meltSats" },
-    { label: "Cast (est.)", of: "castSats" },
-  ] as const;
   return (
     <Panel
       title="Shielding activity"
       note="Coins moved into the shielded pool (shielded) and out of it (unshielded). Melted is part of shielded, and cast is part of unshielded."
     >
-      <table className="mt-4 w-full text-sm">
-        <thead>
-          <tr className="text-[11px] uppercase tracking-[0.08em] text-neutral-500">
-            <th className="py-2 pr-4 text-left font-medium">
-              <span className="sr-only">Movement</span>
-            </th>
-            {shieldingTotals.map((t) => (
-              <th key={t.days} className="w-1/3 py-2 pl-4 text-right font-medium">
-                {t.days} days
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.of} className="border-t border-white/[0.06]">
-              <th scope="row" className="py-3 pr-4 text-left font-normal text-neutral-400">
-                {r.label}
-              </th>
-              {shieldingTotals.map((t) => (
-                <td
-                  key={t.days}
-                  className="whitespace-nowrap py-3 pl-4 text-right font-medium tabular-nums text-neutral-100"
-                >
-                  {formatCoins(t[r.of], 4)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <PeriodTable
+        totals={pool.totals}
+        rows={[
+          { label: "Shielded", value: (t) => formatCoins(t.shieldInSats, 4) },
+          { label: "Unshielded", value: (t) => formatCoins(t.shieldOutSats, 4) },
+          { label: "Melted (est.)", value: (t) => formatCoins(t.meltSats, 4) },
+          { label: "Cast (est.)", value: (t) => formatCoins(t.castSats, 4) },
+        ]}
+      />
       <p className="mt-3 text-xs leading-relaxed text-neutral-500">
         Melt and cast are zSide&apos;s private way to shield and unshield: the amount is
         split into power-of-two pieces sent on different days, each paying the same
@@ -109,32 +114,24 @@ export function ShieldingActivity({ pool }: { pool: ZsidePoolView }) {
 // ── Chain activity ──────────────────────────────────────────────────────────
 
 export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
-  const { days } = pool;
-  const txs = sum(days.map((d) => d.txs));
-  const shieldedTxs = sum(days.map((d) => d.shieldedTxs));
-  const actions = sum(days.map((d) => d.actions));
-  const blocks = sum(days.map((d) => d.blocks));
-  const fees = sum(days.map((d) => d.feesSats));
-  const formatFee = feeFormatter(Math.max(fees, 1), (s) => formatCoins(s, 4));
+  const formatFee = feeFormatter(Math.max(...pool.totals.map((t) => t.feesSats)), (s) =>
+    formatCoins(s, 4),
+  );
   return (
     <Panel
       title="Chain activity"
-      note={`Transactions, Orchard actions, blocks and fees on zSide itself, over the last ${days.length === 1 ? "day" : `${days.length} days`}.`}
+      note="Shielded transactions use the shielded pool, including moving coins into or out of it. Unshielded ones use only transparent coins."
     >
-      <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Figure
-          label="Transactions"
-          value={formatInt(txs)}
-          sub={`${formatInt(shieldedTxs)} shielded`}
-        />
-        <Figure label="Orchard actions" value={formatInt(actions)} />
-        <Figure
-          label="zSide blocks"
-          value={formatInt(blocks)}
-          sub={pool.avgBlockSeconds ? `one every ${formatSpacing(pool.avgBlockSeconds)}` : undefined}
-        />
-        <Figure label="Fees claimed" value={fees > 0 ? formatFee(fees) : "—"} />
-      </dl>
+      <PeriodTable
+        totals={pool.totals}
+        rows={[
+          { label: "Shielded transactions", value: (t) => formatInt(t.shieldedTxs) },
+          { label: "Unshielded transactions", value: (t) => formatInt(t.txs - t.shieldedTxs) },
+          { label: "Orchard actions", value: (t) => formatInt(t.actions) },
+          { label: "zSide blocks", value: (t) => formatInt(t.blocks) },
+          { label: "Fees claimed", value: (t) => formatFee(t.feesSats) },
+        ]}
+      />
     </Panel>
   );
 }

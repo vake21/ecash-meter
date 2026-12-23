@@ -134,26 +134,32 @@ function demoZside(
       date,
       shieldedSats: Math.round((shieldedSats * (i + 1)) / dates.length),
     })),
-    days: dates.map((date, i) => {
-      const shieldIn = Math.round(shieldedSats / dates.length) + (i % 3) * 20_000_000;
-      return {
-        date,
-        shieldInSats: shieldIn,
-        shieldOutSats: (i % 3) * 20_000_000,
-        meltSats: Math.round(shieldIn * 0.4),
-        castSats: (i % 3) * 8_000_000,
-        txs: 18 + (i % 5) * 3,
-        shieldedTxs: 6 + (i % 4),
-        actions: 14 + (i % 4) * 2,
-        blocks: 40 + (i % 6),
-        feesSats: 22_000 + (i % 4) * 3_000,
-      };
-    }),
-    shieldingTotals: [
-      { days: 7, shieldInSats: 690_000_000, shieldOutSats: 120_000_000, meltSats: 276_000_000, castSats: 48_000_000 },
-      { days: 30, shieldInSats: 3_050_000_000, shieldOutSats: 600_000_000, meltSats: 1_220_000_000, castSats: 240_000_000 },
+    totals: [
+      {
+        days: 7,
+        shieldInSats: 690_000_000,
+        shieldOutSats: 120_000_000,
+        meltSats: 276_000_000,
+        castSats: 48_000_000,
+        txs: 168,
+        shieldedTxs: 52,
+        actions: 118,
+        blocks: 297,
+        feesSats: 182_000,
+      },
+      {
+        days: 30,
+        shieldInSats: 3_050_000_000,
+        shieldOutSats: 600_000_000,
+        meltSats: 1_220_000_000,
+        castSats: 240_000_000,
+        txs: 720,
+        shieldedTxs: 225,
+        actions: 510,
+        blocks: 1_275,
+        feesSats: 795_000,
+      },
     ],
-    avgBlockSeconds: 2_100,
     withdrawals: {
       votingBundles: [{ m6id: "de".repeat(32), count: 3, sats: 410_000_000 }],
     },

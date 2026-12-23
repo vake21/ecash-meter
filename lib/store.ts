@@ -47,8 +47,8 @@ import { utcDate } from "./bmm";
 import {
   ZSIDE_SLOT,
   dailyActivity,
-  SHIELDING_PERIODS,
-  shieldingTotalsOf,
+  ACTIVITY_PERIODS,
+  activityTotals,
   dailyShielded,
   type ZsideWithdrawals,
 } from "./zside";
@@ -253,27 +253,16 @@ export function loadZside(
   const txs = all<{ height: number; balance_sats: number | null; actions: number }>(
     "SELECT height, balance_sats, actions FROM zside_txs",
   );
-  const activityOn = (on: string[]) =>
+  // Both periods are always totalled, whichever window the visitor picked.
+  const lastDate = dates.at(-1) ?? lastRead;
+  const totals = activityTotals(
     dailyActivity(
       blocks.map((b) => ({ height: b.height, time: b.main_time, coinbaseSats: b.coinbase_sats })),
       txs.map((t) => ({ height: t.height, balanceSats: t.balance_sats, actions: t.actions })),
-      on,
+      lastNDatesEnding(lastDate, Math.max(...ACTIVITY_PERIODS)),
       utcDate,
-    );
-  const days = activityOn(dates);
-  // Both periods are always shown, whichever window the visitor picked.
-  const lastDate = dates.at(-1) ?? lastRead;
-  const shieldingTotals = shieldingTotalsOf(
-    activityOn(lastNDatesEnding(lastDate, Math.max(...SHIELDING_PERIODS))),
+    ),
   );
-  // Mean spacing of the window's blocks, by their L1 anchor times.
-  const inWindow = blocks
-    .filter((b) => b.main_time != null && dates.includes(utcDate(b.main_time)))
-    .map((b) => b.main_time!);
-  const avgBlockSeconds =
-    inWindow.length >= 2
-      ? (Math.max(...inWindow) - Math.min(...inWindow)) / (inWindow.length - 1)
-      : undefined;
   const state = <T,>(key: string): T | null => {
     const row = get<{ json: string }>("SELECT json FROM zside_state WHERE key = ?", key);
     return row ? (JSON.parse(row.json) as T) : null;
@@ -285,9 +274,7 @@ export function loadZside(
     sidechainHeight: snap.sidechain_height,
     checkedAt: snap.taken_at,
     series: dates.map((date, i) => ({ date, shieldedSats: daily[i] })),
-    days,
-    shieldingTotals,
-    avgBlockSeconds,
+    totals,
     withdrawals: state<ZsideWithdrawals>("withdrawals"),
     voting: voting?.filter((b) => b.slot === ZSIDE_SLOT) ?? null,
     l1: stats.find((s) => s.chain.slot === ZSIDE_SLOT) ?? null,

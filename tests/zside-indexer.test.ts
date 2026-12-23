@@ -202,7 +202,7 @@ test("loadZside: hidden with no data, null before a snapshot, then totals and da
   // nobody has looked at aren't drawn as quiet ones.
   const late = loadZside(["2023-11-16", "2023-11-17"])!;
   assert.deepEqual(late.series, view.series);
-  assert.deepEqual(late.days.map((d) => d.date), dates);
+  assert.deepEqual(late.totals.map((t) => [t.days, t.blocks]), [[7, 2], [30, 2]]);
 });
 
 test("stores per-transaction rows and chain-wide summaries", async () => {
