@@ -283,24 +283,52 @@ export function Withdrawals({
           {voting == null ? "Not known right now." : "None right now."}
         </p>
       ) : (
-        <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {voting.map((b) => {
-            const inside = contents.get(b.m6id);
-            const votes = `${formatInt(b.votes)} of ${formatInt(b.votesNeeded)} votes`;
-            return (
-              <Figure
-                key={b.m6id}
-                label={`Bundle ${b.m6id.slice(0, 8)}…`}
-                value={inside ? formatCoins(inside.sats, 4) : "Amount not read yet"}
-                sub={
-                  inside
-                    ? `${formatInt(inside.count)} withdrawal${inside.count === 1 ? "" : "s"} · ${votes}`
-                    : votes
-                }
-              />
-            );
-          })}
-        </dl>
+        <table className="mt-4 w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-[0.08em] text-neutral-500">
+              <th className="py-2 pr-4 font-medium">Amount</th>
+              <th className="py-2 pr-4 font-medium">Bundle ID</th>
+              <th className="w-1/2 py-2 font-medium">Votes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...voting]
+              .sort((a, b) => b.votes - a.votes || a.proposalHeight - b.proposalHeight)
+              .map((b) => {
+                const inside = contents.get(b.m6id);
+                const progress = Math.min(b.votes / b.votesNeeded, 1);
+                return (
+                  <tr key={b.m6id} className="border-t border-white/[0.06]">
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium tabular-nums text-neutral-100">
+                      {inside ? formatCoins(inside.sats, 4) : "Not read yet"}
+                    </td>
+                    <td
+                      className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-neutral-400"
+                      title={`Bundle ${b.m6id}`}
+                    >
+                      {b.m6id.slice(0, 10)}…
+                    </td>
+                    <td className="py-3">
+                      <div className="tabular-nums text-neutral-100">
+                        {formatInt(b.votes)}
+                        <span className="text-neutral-500"> / {formatInt(b.votesNeeded)}</span>
+                      </div>
+                      <div
+                        className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800"
+                        role="img"
+                        aria-label={`${formatPct(progress, 0)} of the votes needed`}
+                      >
+                        <span
+                          className="block h-full rounded-full bg-white"
+                          style={{ width: `${Math.max(progress * 100, 2)}%` }}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
       )}
     </Panel>
   );
