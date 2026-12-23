@@ -250,15 +250,15 @@ export function loadZside(
     dates,
     utcDate,
   );
-  const txs = all<{ height: number; balance_sats: number | null; actions: number }>(
-    "SELECT height, balance_sats, actions FROM zside_txs",
+  const txs = all<{ height: number; balance_sats: number | null }>(
+    "SELECT height, balance_sats FROM zside_txs",
   );
   // Both periods are always totalled, whichever window the visitor picked.
   const lastDate = dates.at(-1) ?? lastRead;
   const totals = activityTotals(
     dailyActivity(
       blocks.map((b) => ({ height: b.height, time: b.main_time, coinbaseSats: b.coinbase_sats })),
-      txs.map((t) => ({ height: t.height, balanceSats: t.balance_sats, actions: t.actions })),
+      txs.map((t) => ({ height: t.height, balanceSats: t.balance_sats })),
       lastNDatesEnding(lastDate, Math.max(...ACTIVITY_PERIODS)),
       utcDate,
     ),

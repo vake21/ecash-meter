@@ -186,8 +186,6 @@ export interface ZsideDay {
   txs: number;
   /** Of txs, those with an Orchard bundle. */
   shieldedTxs: number;
-  /** Orchard actions across the day's bundles. */
-  actions: number;
   blocks: number;
   /** Fees claimed by block producers (coinbase totals). */
   feesSats: number;
@@ -199,7 +197,7 @@ export interface ZsideDay {
  */
 export function dailyActivity(
   blocks: { height: number; time: number | null; coinbaseSats: number }[],
-  txs: { height: number; balanceSats: number | null; actions: number }[],
+  txs: { height: number; balanceSats: number | null }[],
   dates: string[],
   toDate: (unixSeconds: number) => string,
 ): ZsideDay[] {
@@ -210,7 +208,6 @@ export function dailyActivity(
       shieldOutSats: 0,
       txs: 0,
       shieldedTxs: 0,
-      actions: 0,
       blocks: 0,
       feesSats: 0,
     }),
@@ -233,7 +230,6 @@ export function dailyActivity(
     const bal = t.balanceSats;
     if (bal == null) continue; // no Orchard bundle: transparent only
     day.shieldedTxs++;
-    day.actions += t.actions;
     if (bal < 0) day.shieldInSats += -bal;
     if (bal > 0) day.shieldOutSats += bal;
   }
@@ -259,7 +255,6 @@ export function activityTotals(daily: ZsideDay[]): ZsideTotals[] {
       shieldOutSats: sum("shieldOutSats"),
       txs: sum("txs"),
       shieldedTxs: sum("shieldedTxs"),
-      actions: sum("actions"),
       blocks: sum("blocks"),
       feesSats: sum("feesSats"),
     };

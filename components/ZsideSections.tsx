@@ -119,7 +119,6 @@ export function ChainActivity({ pool }: { pool: ZsidePoolView }) {
         rows={[
           { label: "Shielded transactions", value: (t) => formatInt(t.shieldedTxs) },
           { label: "Transparent transactions", value: (t) => formatInt(t.txs - t.shieldedTxs) },
-          { label: "Orchard actions", value: (t) => formatInt(t.actions) },
           { label: "zSide blocks", value: (t) => formatInt(t.blocks) },
           { label: "Fees claimed", value: (t) => formatFee(t.feesSats) },
         ]}

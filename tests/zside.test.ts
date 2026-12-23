@@ -91,7 +91,7 @@ test("parser records each transaction and the fees the block producer claimed", 
   assert.equal(t12.outputs, 2);
 });
 
-test("dailyActivity buckets transactions, actions, blocks and fees by day", () => {
+test("dailyActivity buckets transactions, blocks and fees by day", () => {
   const day = (d: number) => Date.UTC(2026, 10, d, 12) / 1000;
   const toDate = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
   const days = dailyActivity(
@@ -101,19 +101,19 @@ test("dailyActivity buckets transactions, actions, blocks and fees by day", () =
       { height: 3, time: null, coinbaseSats: 5_000 }, // undated: left out
     ],
     [
-      { height: 1, balanceSats: -1024, actions: 2 }, // shield
-      { height: 1, balanceSats: null, actions: 0 }, // transparent
-      { height: 2, balanceSats: 4_195_304, actions: 2 }, // unshield
-      { height: 3, balanceSats: -5, actions: 2 },
+      { height: 1, balanceSats: -1024 }, // shield
+      { height: 1, balanceSats: null }, // transparent
+      { height: 2, balanceSats: 4_195_304 }, // unshield
+      { height: 3, balanceSats: -5 },
     ],
     ["2026-11-20", "2026-11-21"],
     toDate,
   );
   assert.deepEqual(
-    days.map((d) => [d.blocks, d.txs, d.shieldedTxs, d.actions, d.feesSats]),
+    days.map((d) => [d.blocks, d.txs, d.shieldedTxs, d.feesSats]),
     [
-      [1, 2, 1, 2, 1_000],
-      [1, 1, 1, 2, 2_000],
+      [1, 2, 1, 1_000],
+      [1, 1, 1, 2_000],
     ],
   );
   assert.equal(days[0].shieldInSats, 1024);
@@ -128,18 +128,17 @@ test("activityTotals sums the last 7 and 30 days separately", () => {
     shieldOutSats: i === 5 ? 7 : i === 28 ? 2 : 0,
     txs: 3,
     shieldedTxs: 1,
-    actions: 2,
     blocks: 40,
     feesSats: i === 22 ? 5_000 : 100,
   }));
   assert.deepEqual(activityTotals(daily), [
     {
       days: 7, shieldInSats: 11, shieldOutSats: 2,
-      txs: 21, shieldedTxs: 7, actions: 14, blocks: 280, feesSats: 700,
+      txs: 21, shieldedTxs: 7, blocks: 280, feesSats: 700,
     },
     {
       days: 30, shieldInSats: 1_111, shieldOutSats: 9,
-      txs: 90, shieldedTxs: 30, actions: 60, blocks: 1_200, feesSats: 7_900,
+      txs: 90, shieldedTxs: 30, blocks: 1_200, feesSats: 7_900,
     },
   ]);
 });
